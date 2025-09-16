@@ -1,0 +1,53 @@
+.navbar {
+    
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 15px 30px;
+  background-color: #0047ab;
+  color: white;
+}
+
+.logo {
+  margin: 0;
+}
+
+.nav-links {
+
+  display: flex;
+  gap: 30px;
+  align-items: center;
+}
+
+.nav-link {
+    display: flex;
+    align-items: center;
+  color: white;
+  text-decoration: none;
+  font-weight: bold;
+  font-size: 16px;
+  transition: all 0.3s ease;
+}
+
+.nav-link:hover {
+  color: #e4e9ec;
+  text-decoration: underline;
+}
+
+.profile-wrapper {
+  cursor: pointer;
+}
+
+.profile-icon {
+    
+  font-size: 20px;
+  background: #ffffff30;
+  padding: 5px 35px;
+  gap: 10px;
+  border-radius: 20px;
+  transition: background 0.3s ease;
+}
+
+.profile-icon:hover {
+  background: #ffffff50;
+}
