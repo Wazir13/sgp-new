@@ -1,9 +1,13 @@
 import React, { useState, useRef } from 'react';
 import { Upload, FileText, Users, Download, Image } from 'lucide-react';
+import { useNavigate } from 'react-router-dom';
+import * as XLSX from 'xlsx';
+import Papa from 'papaparse';
 import './Certificate.css';
 
 const CertificateGenerator = () => {
-  const [csvFile, setCsvFile] = useState(null);
+  const navigate = useNavigate();
+  const [file, setFile] = useState(null);
   const [studentData, setStudentData] = useState([]);
   const [subject, setSubject] = useState('');
   const [signature1, setSignature1] = useState(null);
@@ -14,8 +18,10 @@ const CertificateGenerator = () => {
   const [faculty2Designation, setFaculty2Designation] = useState('');
   const [selectedTemplate, setSelectedTemplate] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [parseError, setParseError] = useState('');
+  const [generatedCertificates, setGeneratedCertificates] = useState([]);
 
-  const csvInputRef = useRef(null);
+  const fileInputRef = useRef(null);
   const signature1Ref = useRef(null);
   const signature2Ref = useRef(null);
 
@@ -27,18 +33,116 @@ const CertificateGenerator = () => {
     color: index % 5 === 0 ? 'blue' : index % 5 === 1 ? 'green' : index % 5 === 2 ? 'purple' : index % 5 === 3 ? 'red' : 'orange'
   }));
 
-  const handleCSVUpload = (event) => {
+  // File parsing function for both Excel and CSV
+  const parseFile = (file) => {
+    return new Promise((resolve, reject) => {
+      const fileExtension = file.name.split('.').pop().toLowerCase();
+      
+      if (fileExtension === 'csv') {
+        Papa.parse(file, {
+          header: true,
+          skipEmptyLines: true,
+          complete: (results) => {
+            if (results.errors.length > 0) {
+              reject(new Error('CSV parsing error: ' + results.errors[0].message));
+            } else {
+              resolve(results.data);
+            }
+          },
+          error: (error) => {
+            reject(new Error('CSV parsing error: ' + error.message));
+          }
+        });
+      } else if (['xlsx', 'xls'].includes(fileExtension)) {
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          try {
+            const data = new Uint8Array(e.target.result);
+            const workbook = XLSX.read(data, { type: 'array' });
+            const sheetName = workbook.SheetNames[0];
+            const worksheet = workbook.Sheets[sheetName];
+            const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1 });
+            
+            // Convert to object format with headers
+            if (jsonData.length > 0) {
+              const headers = jsonData[0];
+              const rows = jsonData.slice(1);
+              const result = rows.map(row => {
+                const obj = {};
+                headers.forEach((header, index) => {
+                  obj[header] = row[index] || '';
+                });
+                return obj;
+              });
+              resolve(result);
+            } else {
+              reject(new Error('Excel file is empty'));
+            }
+          } catch (error) {
+            reject(new Error('Excel parsing error: ' + error.message));
+          }
+        };
+        reader.readAsArrayBuffer(file);
+      } else {
+        reject(new Error('Unsupported file format. Please upload CSV or Excel files.'));
+      }
+    });
+  };
+
+  const handleFileUpload = async (event) => {
     const file = event.target.files[0];
-    if (file) {
-      setCsvFile(file);
-      // Here you would parse the CSV file
-      // For demo, creating sample student data
-      const sampleData = [
-        { name: 'John Doe', id: '001' },
-        { name: 'Jane Smith', id: '002' },
-        { name: 'Mike Johnson', id: '003' },
-      ];
-      setStudentData(sampleData);
+    if (!file) return;
+
+    setParseError('');
+    setFile(file);
+
+    try {
+      const data = await parseFile(file);
+      
+      // Validate that the data has required columns
+      if (data.length === 0) {
+        throw new Error('File is empty');
+      }
+
+      // Check for required columns (name and email)
+      const firstRow = data[0];
+      const hasName = Object.keys(firstRow).some(key => 
+        key.toLowerCase().includes('name') || 
+        key.toLowerCase().includes('student')
+      );
+      const hasEmail = Object.keys(firstRow).some(key => 
+        key.toLowerCase().includes('email') || 
+        key.toLowerCase().includes('mail')
+      );
+
+      if (!hasName || !hasEmail) {
+        throw new Error('File must contain columns with "name" and "email" (or similar variations)');
+      }
+
+      // Normalize the data structure
+      const normalizedData = data.map((row, index) => {
+        const nameKey = Object.keys(row).find(key => 
+          key.toLowerCase().includes('name') || 
+          key.toLowerCase().includes('student')
+        );
+        const emailKey = Object.keys(row).find(key => 
+          key.toLowerCase().includes('email') || 
+          key.toLowerCase().includes('mail')
+        );
+        
+        return {
+          id: index + 1,
+          name: row[nameKey] || '',
+          email: row[emailKey] || '',
+          rollNo: row['Roll No'] || row['RollNo'] || row['roll_no'] || row['rollno'] || '',
+          ...row // Include all other columns
+        };
+      }).filter(student => student.name && student.email); // Filter out empty rows
+
+      setStudentData(normalizedData);
+    } catch (error) {
+      setParseError(error.message);
+      setStudentData([]);
     }
   };
 
@@ -65,13 +169,70 @@ const CertificateGenerator = () => {
     return Math.max(minSize, maxSize - 12);
   };
 
-  const handleGenerate = () => {
+  const handleGenerate = async () => {
+    if (!file || !subject || selectedTemplate === null || studentData.length === 0) {
+      alert('Please fill all required fields and upload student data');
+      return;
+    }
+
     setIsGenerating(true);
-    // Simulate generation process
-    setTimeout(() => {
+    
+    try {
+      // Generate certificates for each student
+      const certificates = studentData.map((student, index) => ({
+        id: `CERT-${Date.now()}-${index + 1}`,
+        studentName: student.name,
+        studentEmail: student.email,
+        studentRollNo: student.rollNo,
+        subject: subject,
+        templateId: selectedTemplate,
+        faculty1Name: faculty1Name,
+        faculty1Designation: faculty1Designation,
+        faculty2Name: faculty2Name,
+        faculty2Designation: faculty2Designation,
+        signature1: signature1,
+        signature2: signature2,
+        generatedAt: new Date().toISOString(),
+        certificateNumber: `CERT-${String(index + 1).padStart(3, '0')}`
+      }));
+
+      // Store the generated certificates in localStorage for Library page
+      const projectData = {
+        id: `PROJECT-${Date.now()}`,
+        name: `${subject} - Certificate Project`,
+        subject: subject,
+        templateUsed: `Template ${selectedTemplate + 1}`,
+        certificates: certificates,
+        studentData: studentData,
+        faculty1Name: faculty1Name,
+        faculty1Designation: faculty1Designation,
+        faculty2Name: faculty2Name,
+        faculty2Designation: faculty2Designation,
+        signature1: signature1,
+        signature2: signature2,
+        createdAt: new Date().toISOString(),
+        totalCertificates: certificates.length
+      };
+
+      // Save to localStorage
+      const existingProjects = JSON.parse(localStorage.getItem('certificateProjects') || '[]');
+      existingProjects.push(projectData);
+      localStorage.setItem('certificateProjects', JSON.stringify(existingProjects));
+
+      setGeneratedCertificates(certificates);
+      
+      // Show success message
+      alert(`Successfully generated ${certificates.length} certificates! Redirecting to Library...`);
+      
+      // Navigate to Library page
+      navigate('/library');
+      
+    } catch (error) {
+      console.error('Error generating certificates:', error);
+      alert('Error generating certificates. Please try again.');
+    } finally {
       setIsGenerating(false);
-      alert(`Generating certificates for ${studentData.length} students using template ${selectedTemplate + 1}`);
-    }, 2000);
+    }
   };
 
   const getTemplateColors = (color) => {
@@ -122,7 +283,7 @@ const CertificateGenerator = () => {
           {/* Left Panel - 60% */}
           <div className="left-panel">
             <div className="sections">
-              {/* CSV Upload Section */}
+              {/* File Upload Section */}
               <div className="section csv-section">
                 <div className="section-header">
                   <FileText size={24} color="#2563EB" />
@@ -130,20 +291,29 @@ const CertificateGenerator = () => {
                 </div>
                 <input
                   type="file"
-                  accept=".csv"
-                  ref={csvInputRef}
-                  onChange={handleCSVUpload}
+                  accept=".csv,.xlsx,.xls"
+                  ref={fileInputRef}
+                  onChange={handleFileUpload}
                   className="hidden-input"
                 />
                 <button
-                  onClick={() => csvInputRef.current?.click()}
+                  onClick={() => fileInputRef.current?.click()}
                   className="upload-button"
                 >
                   <Upload size={20} />
                   <span className="button-text">
-                    {csvFile ? csvFile.name : 'Choose CSV File'}
+                    {file ? file.name : 'Choose CSV/Excel File'}
                   </span>
                 </button>
+                <p className="file-hint">
+                  Supported formats: CSV, Excel (.xlsx, .xls)<br/>
+                  Required columns: Name (or Student Name), Email
+                </p>
+                {parseError && (
+                  <div className="error-message">
+                    <span style={{ color: '#EF4444' }}>Error: {parseError}</span>
+                  </div>
+                )}
                 {studentData.length > 0 && (
                   <div className="success-message">
                     <Users size={16} />
@@ -156,7 +326,7 @@ const CertificateGenerator = () => {
               <div className="section subject-section">
                 <h3 className="section-title">Certificate Subject</h3>
                 <textarea
-                  value={subject}
+              value={subject}
                   onChange={(e) => setSubject(e.target.value)}
                   placeholder="Enter the subject or message for the certificate..."
                   className="textarea"
@@ -165,11 +335,11 @@ const CertificateGenerator = () => {
                 <p className="font-size-info">
                   Font size adjusts automatically: {calculateFontSize(subject)}px
                 </p>
-              </div>
+          </div>
 
               {/* Signature Upload Section */}
               <div className="signature-grid">
-                {/* Faculty 1 */}
+          {/* Faculty 1 */}
                 <div className="section signature-section signature1">
                   <div className="section-header">
                     <Upload size={20} color="#7C3AED" />
@@ -192,23 +362,23 @@ const CertificateGenerator = () => {
                   {signature1 && (
                     <img src={signature1} alt="Signature 1" className="signature-preview" />
                   )}
-                  <input
-                    type="text"
+              <input
+                type="text"
                     value={faculty1Name}
                     onChange={(e) => setFaculty1Name(e.target.value)}
-                    placeholder="Faculty Name"
+                placeholder="Faculty Name"
                     className="input"
                   />
-                  <input
-                    type="text"
-                    value={faculty1Designation}
+              <input
+                type="text"
+                value={faculty1Designation}
                     onChange={(e) => setFaculty1Designation(e.target.value)}
                     placeholder="Designation"
                     className="input"
                   />
-                </div>
+          </div>
 
-                {/* Faculty 2 */}
+          {/* Faculty 2 */}
                 <div className="section signature-section signature2">
                   <div className="section-header">
                     <Upload size={20} color="#EA580C" />
@@ -231,16 +401,16 @@ const CertificateGenerator = () => {
                   {signature2 && (
                     <img src={signature2} alt="Signature 2" className="signature-preview" />
                   )}
-                  <input
-                    type="text"
+              <input
+                type="text"
                     value={faculty2Name}
                     onChange={(e) => setFaculty2Name(e.target.value)}
-                    placeholder="Faculty Name"
+                placeholder="Faculty Name"
                     className="input"
                   />
-                  <input
-                    type="text"
-                    value={faculty2Designation}
+              <input
+                type="text"
+                value={faculty2Designation}
                     onChange={(e) => setFaculty2Designation(e.target.value)}
                     placeholder="Designation"
                     className="input"
@@ -251,8 +421,8 @@ const CertificateGenerator = () => {
               {/* Generate Button */}
               <button
                 onClick={handleGenerate}
-                disabled={!csvFile || !subject || selectedTemplate === null || isGenerating}
-                className={`generate-button ${(!csvFile || !subject || selectedTemplate === null || isGenerating) ? 'disabled' : ''}`}
+                disabled={!file || !subject || selectedTemplate === null || isGenerating || studentData.length === 0}
+                className={`generate-button ${(!file || !subject || selectedTemplate === null || isGenerating || studentData.length === 0) ? 'disabled' : ''}`}
               >
                 {isGenerating ? (
                   <>
@@ -331,7 +501,7 @@ const CertificateGenerator = () => {
                             >
                               of {template.type}
                             </div>
-                          </div>
+      </div>
 
                           {/* Presented To Section */}
                           <div className="presented-section">
@@ -404,23 +574,23 @@ const CertificateGenerator = () => {
                                   className="signature-label"
                                   style={{ color: colors.dark }}
                                 >Faculty 2</div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
+            </div>
+        </div>
+        </div>
+      </div>
+    </div>
 
                       {/* Template Info */}
-                      <div 
+          <div
                         className="template-info"
-                        style={{ 
+            style={{
                           backgroundColor: isSelected ? colors.primary : '#F8FAFC',
                           color: isSelected ? '#FFFFFF' : colors.dark
                         }}
                       >
                         <div className="template-title">
                           {template.name}
-                        </div>
+            </div>
                         <div 
                           className="template-category"
                           style={{ 
@@ -428,8 +598,8 @@ const CertificateGenerator = () => {
                           }}
                         >
                           {template.type} Certificate
-                        </div>
-                      </div>
+                </div>
+              </div>
 
                       {/* Selection Indicator */}
                       {isSelected && (
@@ -445,9 +615,9 @@ const CertificateGenerator = () => {
                       {template.id % 3 === 0 && (
                         <div className="premium-badge">
                           <span className="premium-text">PREMIUM</span>
-                        </div>
+                </div>
                       )}
-                    </div>
+                </div>
                   );
                 })}
               </div>

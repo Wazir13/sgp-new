@@ -9,6 +9,8 @@ function Login() {
     email: '',
     password: ''
   });
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -16,15 +18,42 @@ function Login() {
       ...formData,
       [e.target.name]: e.target.value
     });
+    setError(''); // Clear any previous errors when user types
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    setError('');
+    setLoading(true);
 
-    // Add your login logic here (you can integrate Firebase or API later)
-    console.log('Login data:', formData);
-    sessionStorage.setItem("loggedInUser", formData.email); // Temporary login state
-    navigate('/'); // redirect to homepage
+    try {
+      const response = await fetch('http://localhost:5000/api/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(formData),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Login failed');
+      }
+
+      // Save token and user info
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('userId', data.userId);
+      localStorage.setItem('isLoggedIn', 'true');
+      sessionStorage.setItem("loggedInUser", formData.email);
+
+      navigate('/');
+    } catch (err) {
+      setError(err.message);
+      console.error('Login error:', err);
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -71,6 +100,12 @@ function Login() {
               <p>Login to Your Account</p>
             </div>
             
+            {error && (
+              <div className="error-message">
+                {error}
+              </div>
+            )}
+            
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="form-group">
                 <div className="input-wrapper">
@@ -102,9 +137,13 @@ function Login() {
                 </div>
               </div>
               
-              <button type="submit" className="auth-button">
-                Login
-                <ArrowRight className="button-icon" />
+              <button 
+                type="submit" 
+                className="auth-button" 
+                disabled={loading}
+              >
+                {loading ? 'Logging in...' : 'Login'}
+                {!loading && <ArrowRight className="button-icon" />}
               </button>
             </form>
             

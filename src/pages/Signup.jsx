@@ -12,7 +12,8 @@ function Signup() {
     password: '',
     confirmPassword: ''
   });
-
+  const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const navigate = useNavigate();
 
   const handleChange = (e) => {
@@ -20,23 +21,52 @@ function Signup() {
       ...formData, 
       [e.target.name]: e.target.value 
     });
+    setError(''); // Clear any previous errors when user types
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (formData.password !== formData.confirmPassword) {
-      alert("Passwords don't match!");
+      setError("Passwords don't match!");
       return;
     }
 
-    // Save to sessionStorage and navigate
-    sessionStorage.setItem("signupUser", JSON.stringify({
-      name: formData.name,
-      email: formData.email,
-      password: formData.password,
-    }));
+    setError('');
+    setLoading(true);
 
-    navigate('/');
+    try {
+      const response = await fetch('http://localhost:5000/api/signup', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          email: formData.email,
+          password: formData.password,
+          name: formData.name
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.message || 'Signup failed');
+      }
+
+      // Save authentication data
+      localStorage.setItem('token', data.token);
+      localStorage.setItem('userId', data.userId);
+      localStorage.setItem('isLoggedIn', 'true');
+      localStorage.setItem('userName', formData.name);
+      
+      // Navigate to home page
+      navigate('/');
+    } catch (err) {
+      console.error('Signup error:', err);
+      setError(err.message || 'Failed to sign up. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   };
   
 
@@ -51,6 +81,12 @@ function Signup() {
               <h2>Create Account</h2>
               <p>Join us today</p>
             </div>
+            
+            {error && (
+              <div className="error-message">
+                {error}
+              </div>
+            )}
             
             <form onSubmit={handleSubmit} className="auth-form">
               <div className="form-group">
@@ -113,9 +149,13 @@ function Signup() {
                 </div>
               </div>
               
-              <button type="submit" className="auth-button">
-                Sign Up
-                <ArrowRight className="button-icon" />
+              <button 
+                type="submit" 
+                className="auth-button"
+                disabled={loading}
+              >
+                {loading ? 'Signing up...' : 'Sign Up'}
+                {!loading && <ArrowRight className="button-icon" />}
               </button>
             </form>
             
