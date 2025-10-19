@@ -510,7 +510,7 @@ const CertificateGenerator = () => {
                   rows={3}
                 />
                 <p className="form-hint">
-                  This message will replace the {{CUSTOM_MESSAGE}} placeholder in the certificate template. If left empty, the subject will be used.
+                  This message will replace the {'{{CUSTOM_MESSAGE}}'} placeholder in the certificate template. If left empty, the subject will be used.
                 </p>
               </div>
 

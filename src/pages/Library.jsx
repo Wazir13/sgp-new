@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Library.css';
-import { Mail, Download, Eye, Users, Calendar, FileText, Archive } from 'lucide-react';
+import { Mail, Users, Calendar, FileText, Archive } from 'lucide-react';
 import { saveAs } from 'file-saver';
 
 const Library = () => {
@@ -66,7 +66,7 @@ const Library = () => {
   };
 
   // Function to download individual certificate as PDF
-  const downloadCertificate = (certificate) => {
+  const downloadCertificatePDF = (certificate) => {
     if (certificate.pdfBlob) {
       const fileName = `Certificate_${certificate.studentName.replace(/\s+/g, '_')}.pdf`;
       saveAs(certificate.pdfBlob, fileName);
