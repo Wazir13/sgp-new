@@ -667,32 +667,39 @@
   }
 }
 
-/* File Upload Styles */
-.file-hint {
+/* Custom Message Section */
+.custom-message-section {
+  margin-bottom: 1.5rem;
+}
+
+.custom-message-section .section-title {
+  font-size: 1.1rem;
+  font-weight: 600;
+  color: #374151;
+  margin-bottom: 0.75rem;
+}
+
+.custom-message-section .textarea {
+  width: 100%;
+  padding: 0.75rem;
+  border: 2px solid #E5E7EB;
+  border-radius: 8px;
+  font-size: 1rem;
+  font-family: inherit;
+  resize: vertical;
+  min-height: 80px;
+  transition: border-color 0.2s ease-in-out;
+}
+
+.custom-message-section .textarea:focus {
+  outline: none;
+  border-color: #3B82F6;
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.custom-message-section .form-hint {
   font-size: 0.875rem;
-  color: #6b7280;
-  margin: 0.5rem 0;
+  color: #6B7280;
+  margin-top: 0.5rem;
   line-height: 1.4;
-}
-
-.error-message {
-  background: #fef2f2;
-  border: 1px solid #fecaca;
-  border-radius: 6px;
-  padding: 0.75rem;
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-}
-
-.success-message {
-  display: flex;
-  align-items: center;
-  gap: 0.5rem;
-  background: #f0fdf4;
-  border: 1px solid #bbf7d0;
-  border-radius: 6px;
-  padding: 0.75rem;
-  margin-top: 0.5rem;
-  font-size: 0.875rem;
-  color: #166534;
 }

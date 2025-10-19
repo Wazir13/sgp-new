@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import './Library.css';
-import { Mail, Download, Eye, Users, Calendar, FileText } from 'lucide-react';
+import { Mail, Download, Eye, Users, Calendar, FileText, Archive } from 'lucide-react';
+import { saveAs } from 'file-saver';
 
 const Library = () => {
   const [projects, setProjects] = useState([]);
@@ -64,173 +65,87 @@ const Library = () => {
     }
   };
 
+  // Function to download individual certificate as PDF
   const downloadCertificate = (certificate) => {
-    // Create a simple certificate HTML content
-    const certificateHTML = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Certificate - ${certificate.studentName}</title>
-        <style>
-          body { 
-            font-family: 'Times New Roman', serif; 
-            margin: 0; 
-            padding: 40px; 
-            background: linear-gradient(135deg, #f8fafc, #e2e8f0);
-            min-height: 100vh;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-          }
-          .certificate {
-            background: white;
-            border: 8px solid #3B82F6;
-            border-radius: 20px;
-            padding: 60px;
-            max-width: 800px;
-            text-align: center;
-            box-shadow: 0 20px 40px rgba(0,0,0,0.1);
-            position: relative;
-          }
-          .certificate::before {
-            content: '';
-            position: absolute;
-            top: 20px;
-            left: 20px;
-            right: 20px;
-            bottom: 20px;
-            border: 2px solid #E5E7EB;
-            border-radius: 12px;
-            pointer-events: none;
-          }
-          .header {
-            margin-bottom: 40px;
-          }
-          .title {
-            font-size: 48px;
-            font-weight: bold;
-            color: #1E40AF;
-            margin-bottom: 10px;
-            text-shadow: 2px 2px 4px rgba(0,0,0,0.1);
-          }
-          .subtitle {
-            font-size: 24px;
-            color: #374151;
-            margin-bottom: 20px;
-          }
-          .presented-to {
-            font-size: 20px;
-            color: #4B5563;
-            margin-bottom: 30px;
-          }
-          .student-name {
-            font-size: 36px;
-            font-weight: bold;
-            color: #1E40AF;
-            margin: 30px 0;
-            padding: 20px;
-            border-bottom: 3px solid #3B82F6;
-            border-top: 3px solid #3B82F6;
-            display: inline-block;
-            min-width: 400px;
-          }
-          .subject {
-            font-size: 22px;
-            color: #374151;
-            margin: 40px 0;
-            line-height: 1.6;
-            font-style: italic;
-          }
-          .certificate-number {
-            font-size: 16px;
-            color: #6B7280;
-            margin-bottom: 40px;
-          }
-          .signatures {
-            display: flex;
-            justify-content: space-between;
-            margin-top: 60px;
-          }
-          .signature {
-            text-align: center;
-            flex: 1;
-          }
-          .signature-line {
-            border-bottom: 2px solid #374151;
-            width: 200px;
-            margin: 0 auto 10px;
-            height: 40px;
-          }
-          .signature-name {
-            font-weight: bold;
-            color: #374151;
-            margin-bottom: 5px;
-          }
-          .signature-title {
-            font-size: 14px;
-            color: #6B7280;
-          }
-          .date {
-            margin-top: 40px;
-            font-size: 18px;
-            color: #374151;
-          }
-        </style>
-      </head>
-      <body>
-        <div class="certificate">
-          <div class="header">
-            <div class="title">CERTIFICATE</div>
-            <div class="subtitle">of Achievement</div>
-          </div>
-          
-          <div class="presented-to">This is to certify that</div>
-          
-          <div class="student-name">${certificate.studentName}</div>
-          
-          <div class="subject">${certificate.subject}</div>
-          
-          <div class="certificate-number">Certificate No: ${certificate.certificateNumber}</div>
-          
-          <div class="date">Date: ${new Date().toLocaleDateString()}</div>
-          
-          <div class="signatures">
-            <div class="signature">
-              <div class="signature-line"></div>
-              <div class="signature-name">${certificate.faculty1Name}</div>
-              <div class="signature-title">${certificate.faculty1Designation}</div>
-            </div>
-            <div class="signature">
-              <div class="signature-line"></div>
-              <div class="signature-name">${certificate.faculty2Name}</div>
-              <div class="signature-title">${certificate.faculty2Designation}</div>
-            </div>
-          </div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    // Create and download the file
-    const blob = new Blob([certificateHTML], { type: 'text/html' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `Certificate_${certificate.studentName.replace(/\s+/g, '_')}.html`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    if (certificate.pdfBlob) {
+      const fileName = `Certificate_${certificate.studentName.replace(/\s+/g, '_')}.pdf`;
+      saveAs(certificate.pdfBlob, fileName);
+    } else {
+      // Fallback: Generate PDF from HTML content
+      generatePDFFromHTML(certificate.htmlContent, certificate.studentName);
+    }
   };
 
-  const downloadAllCertificates = () => {
-    if (!selectedProject) return;
-    
-    selectedProject.certificates.forEach((certificate, index) => {
-      setTimeout(() => {
-        downloadCertificate(certificate);
-      }, index * 500); // Stagger downloads
-    });
+  // Function to generate PDF from HTML (fallback)
+  const generatePDFFromHTML = async (htmlContent, studentName) => {
+    try {
+      const { default: html2canvas } = await import('html2canvas');
+      const { default: jsPDF } = await import('jspdf');
+      
+      const tempContainer = document.createElement('div');
+      tempContainer.innerHTML = htmlContent;
+      tempContainer.style.position = 'absolute';
+      tempContainer.style.left = '-9999px';
+      tempContainer.style.top = '-9999px';
+      document.body.appendChild(tempContainer);
+      
+      setTimeout(async () => {
+        try {
+          const canvas = await html2canvas(tempContainer, {
+            scale: 2,
+            useCORS: true,
+            allowTaint: true,
+            backgroundColor: '#ffffff'
+          });
+          
+          const imgData = canvas.toDataURL('image/png');
+          const pdf = new jsPDF('landscape', 'mm', 'a4');
+          
+          const imgWidth = 297;
+          const imgHeight = (canvas.height * imgWidth) / canvas.width;
+          
+          pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+          
+          const fileName = `Certificate_${studentName.replace(/\s+/g, '_')}.pdf`;
+          pdf.save(fileName);
+          
+          document.body.removeChild(tempContainer);
+        } catch (error) {
+          document.body.removeChild(tempContainer);
+          console.error('Error generating PDF:', error);
+        }
+      }, 1000);
+    } catch (error) {
+      console.error('Error loading PDF libraries:', error);
+    }
+  };
+
+  // Function to download all certificates as ZIP
+  const downloadAllCertificates = async (project) => {
+    if (project.zipBlob) {
+      const fileName = `${project.name.replace(/\s+/g, '_')}_Certificates.zip`;
+      saveAs(project.zipBlob, fileName);
+    } else {
+      // Fallback: Generate ZIP from individual PDFs
+      try {
+        const { default: JSZip } = await import('jszip');
+        const zip = new JSZip();
+        
+        for (const certificate of project.certificates) {
+          if (certificate.pdfBlob) {
+            const fileName = `Certificate_${certificate.studentName.replace(/\s+/g, '_')}.pdf`;
+            zip.file(fileName, certificate.pdfBlob);
+          }
+        }
+        
+        const zipBlob = await zip.generateAsync({ type: 'blob' });
+        const fileName = `${project.name.replace(/\s+/g, '_')}_Certificates.zip`;
+        saveAs(zipBlob, fileName);
+      } catch (error) {
+        console.error('Error generating ZIP:', error);
+        alert('Error generating ZIP file. Please try downloading individual certificates.');
+      }
+    }
   };
 
   return (
@@ -277,28 +192,25 @@ const Library = () => {
                 <strong>Subject:</strong> {project.subject}
               </div>
 
-              <div className="project-actions">
-                <button
-                  className="action-button primary"
-                  onClick={() => {
-                    setSelectedProject(project);
-                    setIsModalOpen(true);
-                  }}
-                >
-                  <Mail size={16} />
-                  Send Emails
-                </button>
-                <button
-                  className="action-button secondary"
-                  onClick={() => {
-                    setSelectedProject(project);
-                    downloadAllCertificates();
-                  }}
-                >
-                  <Download size={16} />
-                  Download All
-                </button>
-              </div>
+                                <div className="project-actions">
+                                    <button
+                                        className="action-button primary"
+                                        onClick={() => {
+                                            setSelectedProject(project);
+                                            setIsModalOpen(true);
+                                        }}
+                                    >
+                                        <Mail size={16} />
+                                        Send Emails
+                                    </button>
+                                    <button
+                                        className="action-button secondary"
+                                        onClick={() => downloadAllCertificates(project)}
+                                    >
+                                        <Archive size={16} />
+                                        Download ZIP
+                                    </button>
+                                </div>
             </div>
           ))}
         </div>
