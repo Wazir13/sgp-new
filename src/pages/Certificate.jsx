@@ -16,7 +16,7 @@ const CertificateGenerator = () => {
   const [faculty1Designation, setFaculty1Designation] = useState('');
   const [faculty2Name, setFaculty2Name] = useState('');
   const [faculty2Designation, setFaculty2Designation] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState(null);
+  const [selectedTemplate, setSelectedTemplate] = useState(0);
   const [isGenerating, setIsGenerating] = useState(false);
   const [parseError, setParseError] = useState('');
   const [generatedCertificates, setGeneratedCertificates] = useState([]);
@@ -25,32 +25,12 @@ const CertificateGenerator = () => {
   const signature1Ref = useRef(null);
   const signature2Ref = useRef(null);
 
-  // Real certificate templates
+  // Real certificate templates (thumbnails + file path)
   const certificateTemplates = [
-    {
-      id: 1,
-      name: 'Professional Template',
-      file: '/certificates/c1.html',
-      description: 'Modern design with wave patterns'
-    },
-    {
-      id: 2,
-      name: 'Classic Template',
-      file: '/certificates/c2.html',
-      description: 'Traditional certificate layout'
-    },
-    {
-      id: 3,
-      name: 'Elegant Template',
-      file: '/certificates/c3.html',
-      description: 'Elegant design with borders'
-    },
-    {
-      id: 4,
-      name: 'Modern Template',
-      file: '/certificates/c4.html',
-      description: 'Contemporary minimalist style'
-    }
+    { id: 1, name: 'Template 1', thumb: '/assets/templates/c1-thumb.png', file: '/certificates/c1.html' },
+    { id: 2, name: 'Template 2', thumb: '/assets/templates/c2-thumb.png', file: '/certificates/c2.html' },
+    { id: 3, name: 'Template 3', thumb: '/assets/templates/c3-thumb.png', file: '/certificates/c3.html' },
+    { id: 4, name: 'Template 4', thumb: '/assets/templates/c4-thumb.png', file: '/certificates/c4.html' },
   ];
 
   // File parsing function for both Excel and CSV
@@ -191,7 +171,7 @@ const CertificateGenerator = () => {
 
   const handleGenerate = async () => {
     if (!file || !subject || selectedTemplate === null || studentData.length === 0) {
-      alert('Please fill all required fields, upload student data, and select a template');
+      alert('Please fill all required fields and upload student data');
       return;
     }
 
@@ -206,7 +186,6 @@ const CertificateGenerator = () => {
         studentRollNo: student.rollNo,
         subject: subject,
         templateId: selectedTemplate,
-        templateFile: certificateTemplates.find(t => t.id === selectedTemplate)?.file,
         faculty1Name: faculty1Name,
         faculty1Designation: faculty1Designation,
         faculty2Name: faculty2Name,
@@ -222,8 +201,7 @@ const CertificateGenerator = () => {
         id: `PROJECT-${Date.now()}`,
         name: `${subject} - Certificate Project`,
         subject: subject,
-        templateUsed: certificateTemplates.find(t => t.id === selectedTemplate)?.name || 'Selected Template',
-        templateFile: certificateTemplates.find(t => t.id === selectedTemplate)?.file,
+        templateUsed: `Template ${selectedTemplate + 1}`,
         certificates: certificates,
         studentData: studentData,
         faculty1Name: faculty1Name,
@@ -437,11 +415,11 @@ const CertificateGenerator = () => {
                     placeholder="Designation"
                     className="input"
                   />
-                </div>
-              </div>
+            </div>
+          </div>
 
-              {/* Generate Button */}
-              <button
+          {/* Generate Button */}
+          <button
                 onClick={handleGenerate}
                 disabled={!file || !subject || selectedTemplate === null || isGenerating || studentData.length === 0}
                 className={`generate-button ${(!file || !subject || selectedTemplate === null || isGenerating || studentData.length === 0) ? 'disabled' : ''}`}
@@ -457,9 +435,9 @@ const CertificateGenerator = () => {
                     <span className="button-text">Generate Certificates</span>
                   </>
                 )}
-              </button>
+          </button>
             </div>
-          </div>
+        </div>
 
           {/* Right Panel - 40% */}
           <div className="right-panel">
@@ -467,62 +445,39 @@ const CertificateGenerator = () => {
               <div className="section-header">
                 <Image size={24} color="#4F46E5" />
                 <h3 className="section-title-large">Certificate Templates</h3>
-              </div>
+        </div>
               <div className="template-count">
                 {certificateTemplates.length} Professional Templates Available
-              </div>
-            </div>
+      </div>
+    </div>
             
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 p-6">
-              {certificateTemplates.map((template) => {
-                const isSelected = selectedTemplate === template.id;
-                
-                return (
-                  <div
-                    key={template.id}
-                    className={`bg-white rounded-xl overflow-hidden shadow-lg hover:scale-105 transition-transform duration-300 cursor-pointer ${
-                      isSelected ? 'ring-4 ring-blue-500 ring-opacity-50' : ''
-                    }`}
-                    onClick={() => setSelectedTemplate(template.id)}
-                  >
-                    <div className="relative">
-                      <iframe 
-                        src={template.file}
-                        className="w-full h-[300px] scale-75 origin-top border-0"
-                        style={{ 
-                          transform: 'scale(0.75)',
-                          transformOrigin: 'top left',
-                          width: '133.33%',
-                          height: '400px'
-                        }}
-                        title={`Preview of ${template.name}`}
-                      />
-                      {isSelected && (
-                        <div className="absolute top-2 right-2 bg-blue-600 text-white rounded-full w-8 h-8 flex items-center justify-center">
-                          <span className="text-sm font-bold">✓</span>
-                        </div>
-                      )}
-                    </div>
-                    <div className="p-4">
-                      <h3 className="text-lg font-semibold text-gray-900 mb-2">{template.name}</h3>
-                      <p className="text-sm text-gray-600 mb-4">{template.description}</p>
-                      <button
-                        className={`w-full py-2 px-4 rounded-lg font-semibold transition-colors duration-200 ${
-                          isSelected 
-                            ? 'bg-blue-600 text-white hover:bg-blue-700' 
-                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
-                        }`}
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          setSelectedTemplate(template.id);
-                        }}
-                      >
-                        {isSelected ? 'Selected' : 'Use This Template'}
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
+            <div className="templates-container">
+              <div className="templates-grid">
+                {certificateTemplates.map((template) => {
+                  const isSelected = selectedTemplate === template.id;
+                  return (
+                    <div
+                      key={template.id}
+                      onClick={() => setSelectedTemplate(template.id)}
+                      className={`template-card ${isSelected ? 'selected' : ''}`}
+                    >
+                      <img src={template.thumb} alt={template.name} className="template-img" />
+                      <div className="template-info">
+                        <div className="template-title">{template.name}</div>
+                        <button
+                          className="select-button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setSelectedTemplate(template.id);
+                          }}
+                        >
+                          {isSelected ? 'Selected' : 'Use This Template'}
+                        </button>
+                </div>
+              </div>
+                  );
+                })}
+              </div>
             </div>
           </div>
         </div>

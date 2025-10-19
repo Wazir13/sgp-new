@@ -363,11 +363,7 @@
   z-index: 10;
 }
 
-.template-card.selected {
-  transform: scale(1.02);
-  box-shadow: 0 8px 25px rgba(0,0,0,0.15);
-  z-index: 5;
-}
+.template-card.selected { border: 3px solid #2563EB; }
 
 /* Certificate Preview */
 .certificate-preview {
@@ -528,6 +524,26 @@
   transition: all 0.3s ease;
 }
 
+.select-button {
+  margin-top: 8px;
+  width: 100%;
+  padding: 10px 12px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  background-color: #e5e7eb;
+  color: #111827;
+  cursor: pointer;
+  transition: background-color 0.2s ease;
+}
+
+.template-card.selected .select-button {
+  background-color: #2563EB;
+  color: #fff;
+}
+
+.select-button:hover { filter: brightness(0.95); }
+
 .template-title {
   font-size: 13px;
   font-weight: 600;
@@ -667,39 +683,32 @@
   }
 }
 
-/* Custom Message Section */
-.custom-message-section {
-  margin-bottom: 1.5rem;
-}
-
-.custom-message-section .section-title {
-  font-size: 1.1rem;
-  font-weight: 600;
-  color: #374151;
-  margin-bottom: 0.75rem;
-}
-
-.custom-message-section .textarea {
-  width: 100%;
-  padding: 0.75rem;
-  border: 2px solid #E5E7EB;
-  border-radius: 8px;
-  font-size: 1rem;
-  font-family: inherit;
-  resize: vertical;
-  min-height: 80px;
-  transition: border-color 0.2s ease-in-out;
-}
-
-.custom-message-section .textarea:focus {
-  outline: none;
-  border-color: #3B82F6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
-}
-
-.custom-message-section .form-hint {
+/* File Upload Styles */
+.file-hint {
   font-size: 0.875rem;
-  color: #6B7280;
-  margin-top: 0.5rem;
+  color: #6b7280;
+  margin: 0.5rem 0;
   line-height: 1.4;
+}
+
+.error-message {
+  background: #fef2f2;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+}
+
+.success-message {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  background: #f0fdf4;
+  border: 1px solid #bbf7d0;
+  border-radius: 6px;
+  padding: 0.75rem;
+  margin-top: 0.5rem;
+  font-size: 0.875rem;
+  color: #166534;
 }
