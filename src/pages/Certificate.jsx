@@ -3,10 +3,6 @@ import { Upload, FileText, Users, Download, Image } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
-import html2canvas from 'html2canvas';
-import jsPDF from 'jspdf';
-import JSZip from 'jszip';
-import { saveAs } from 'file-saver';
 import './Certificate.css';
 
 const CertificateGenerator = () => {
@@ -14,14 +10,13 @@ const CertificateGenerator = () => {
   const [file, setFile] = useState(null);
   const [studentData, setStudentData] = useState([]);
   const [subject, setSubject] = useState('');
-  const [customMessage, setCustomMessage] = useState('');
   const [signature1, setSignature1] = useState(null);
   const [signature2, setSignature2] = useState(null);
   const [faculty1Name, setFaculty1Name] = useState('');
   const [faculty1Designation, setFaculty1Designation] = useState('');
   const [faculty2Name, setFaculty2Name] = useState('');
   const [faculty2Designation, setFaculty2Designation] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState(0);
+  const [selectedTemplate, setSelectedTemplate] = useState(null);
   const [isGenerating, setIsGenerating] = useState(false);
   const [parseError, setParseError] = useState('');
   const [generatedCertificates, setGeneratedCertificates] = useState([]);
@@ -30,38 +25,30 @@ const CertificateGenerator = () => {
   const signature1Ref = useRef(null);
   const signature2Ref = useRef(null);
 
-  // Actual certificate templates from HTML files
+  // Real certificate templates
   const certificateTemplates = [
     {
-      id: 0,
-      name: 'Certificate Template 1',
-      type: 'Professional',
-      color: 'blue',
-      htmlFile: 'c1.html',
+      id: 1,
+      name: 'Professional Template',
+      file: '/certificates/c1.html',
       description: 'Modern design with wave patterns'
     },
     {
-      id: 1,
-      name: 'Certificate Template 2',
-      type: 'Classic',
-      color: 'green',
-      htmlFile: 'c2.html',
+      id: 2,
+      name: 'Classic Template',
+      file: '/certificates/c2.html',
       description: 'Traditional certificate layout'
     },
     {
-      id: 2,
-      name: 'Certificate Template 3',
-      type: 'Elegant',
-      color: 'purple',
-      htmlFile: 'c3.html',
+      id: 3,
+      name: 'Elegant Template',
+      file: '/certificates/c3.html',
       description: 'Elegant design with borders'
     },
     {
-      id: 3,
-      name: 'Certificate Template 4',
-      type: 'Modern',
-      color: 'red',
-      htmlFile: 'c4.html',
+      id: 4,
+      name: 'Modern Template',
+      file: '/certificates/c4.html',
       description: 'Contemporary minimalist style'
     }
   ];
@@ -202,167 +189,41 @@ const CertificateGenerator = () => {
     return Math.max(minSize, maxSize - 12);
   };
 
-  // Function to load HTML template
-  const loadHTMLTemplate = async (templateId) => {
-    try {
-      const template = certificateTemplates.find(t => t.id === templateId);
-      if (!template) throw new Error('Template not found');
-      
-      const response = await fetch(`/src/Certificate/${template.htmlFile}`);
-      if (!response.ok) throw new Error('Failed to load template');
-      
-      return await response.text();
-    } catch (error) {
-      console.error('Error loading template:', error);
-      throw error;
-    }
-  };
-
-  // Function to replace placeholders in HTML
-  const replaceTemplatePlaceholders = (htmlContent, studentData, customMessage, faculty1Name, faculty1Designation, faculty2Name, faculty2Designation, signature1, signature2) => {
-    let modifiedHTML = htmlContent;
-    
-    // Replace student name
-    modifiedHTML = modifiedHTML.replace(/\{\{STUDENT_NAME\}\}/g, studentData.name);
-    modifiedHTML = modifiedHTML.replace(/\[Student Name\]/g, studentData.name);
-    modifiedHTML = modifiedHTML.replace(/\{\{student_name\}\}/g, studentData.name);
-    
-    // Replace custom message
-    modifiedHTML = modifiedHTML.replace(/\{\{CUSTOM_MESSAGE\}\}/g, customMessage);
-    modifiedHTML = modifiedHTML.replace(/\[Your custom message.*?\]/g, customMessage);
-    modifiedHTML = modifiedHTML.replace(/\{\{subject_message\}\}/g, customMessage);
-    
-    // Replace faculty 1
-    modifiedHTML = modifiedHTML.replace(/\{\{FACULTY_1_NAME\}\}/g, faculty1Name);
-    modifiedHTML = modifiedHTML.replace(/\{\{faculty1_name\}\}/g, faculty1Name);
-    modifiedHTML = modifiedHTML.replace(/\[Faculty Name 1\]/g, faculty1Name);
-    
-    modifiedHTML = modifiedHTML.replace(/\{\{FACULTY_1_DESIGNATION\}\}/g, faculty1Designation);
-    modifiedHTML = modifiedHTML.replace(/\{\{faculty1_designation\}\}/g, faculty1Designation);
-    modifiedHTML = modifiedHTML.replace(/\[Designation\]/g, faculty1Designation);
-    
-    // Replace faculty 2
-    modifiedHTML = modifiedHTML.replace(/\{\{FACULTY_2_NAME\}\}/g, faculty2Name);
-    modifiedHTML = modifiedHTML.replace(/\{\{faculty2_name\}\}/g, faculty2Name);
-    modifiedHTML = modifiedHTML.replace(/\[Faculty Name 2\]/g, faculty2Name);
-    
-    modifiedHTML = modifiedHTML.replace(/\{\{FACULTY_2_DESIGNATION\}\}/g, faculty2Designation);
-    modifiedHTML = modifiedHTML.replace(/\{\{faculty2_designation\}\}/g, faculty2Designation);
-    
-    return modifiedHTML;
-  };
-
-  // Function to generate PDF from HTML
-  const generatePDFFromHTML = async (htmlContent, studentName) => {
-    return new Promise((resolve, reject) => {
-      // Create a temporary container
-      const tempContainer = document.createElement('div');
-      tempContainer.innerHTML = htmlContent;
-      tempContainer.style.position = 'absolute';
-      tempContainer.style.left = '-9999px';
-      tempContainer.style.top = '-9999px';
-      document.body.appendChild(tempContainer);
-      
-      // Wait for images to load
-      setTimeout(async () => {
-        try {
-          const canvas = await html2canvas(tempContainer, {
-            scale: 2,
-            useCORS: true,
-            allowTaint: true,
-            backgroundColor: '#ffffff'
-          });
-          
-          const imgData = canvas.toDataURL('image/png');
-          const pdf = new jsPDF('landscape', 'mm', 'a4');
-          
-          const imgWidth = 297; // A4 width in mm
-          const imgHeight = (canvas.height * imgWidth) / canvas.width;
-          
-          pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
-          
-          // Clean up
-          document.body.removeChild(tempContainer);
-          
-          resolve(pdf);
-        } catch (error) {
-          document.body.removeChild(tempContainer);
-          reject(error);
-        }
-      }, 1000);
-    });
-  };
-
   const handleGenerate = async () => {
     if (!file || !subject || selectedTemplate === null || studentData.length === 0) {
-      alert('Please fill all required fields and upload student data');
+      alert('Please fill all required fields, upload student data, and select a template');
       return;
     }
 
     setIsGenerating(true);
     
     try {
-      // Load the selected HTML template
-      const templateHTML = await loadHTMLTemplate(selectedTemplate);
-      
       // Generate certificates for each student
-      const certificates = [];
-      const zip = new JSZip();
-      
-      for (let i = 0; i < studentData.length; i++) {
-        const student = studentData[i];
-        
-        // Replace placeholders in HTML
-        const personalizedHTML = replaceTemplatePlaceholders(
-          templateHTML,
-          student,
-          customMessage || subject, // Use custom message if provided, otherwise use subject
-          faculty1Name,
-          faculty1Designation,
-          faculty2Name,
-          faculty2Designation,
-          signature1,
-          signature2
-        );
-        
-        // Generate PDF
-        const pdf = await generatePDFFromHTML(personalizedHTML, student.name);
-        
-        // Add to certificates array
-        const certificateData = {
-          id: `CERT-${Date.now()}-${i + 1}`,
-          studentName: student.name,
-          studentEmail: student.email,
-          studentRollNo: student.rollNo,
-          subject: subject,
-          templateId: selectedTemplate,
-          templateName: certificateTemplates[selectedTemplate].name,
-          faculty1Name: faculty1Name,
-          faculty1Designation: faculty1Designation,
-          faculty2Name: faculty2Name,
-          faculty2Designation: faculty2Designation,
-          signature1: signature1,
-          signature2: signature2,
-          generatedAt: new Date().toISOString(),
-          certificateNumber: `CERT-${String(i + 1).padStart(3, '0')}`,
-          pdfBlob: pdf.output('blob'),
-          htmlContent: personalizedHTML
-        };
-        
-        certificates.push(certificateData);
-        
-        // Add PDF to ZIP
-        const fileName = `Certificate_${student.name.replace(/\s+/g, '_')}.pdf`;
-        zip.file(fileName, certificateData.pdfBlob);
-      }
+      const certificates = studentData.map((student, index) => ({
+        id: `CERT-${Date.now()}-${index + 1}`,
+        studentName: student.name,
+        studentEmail: student.email,
+        studentRollNo: student.rollNo,
+        subject: subject,
+        templateId: selectedTemplate,
+        templateFile: certificateTemplates.find(t => t.id === selectedTemplate)?.file,
+        faculty1Name: faculty1Name,
+        faculty1Designation: faculty1Designation,
+        faculty2Name: faculty2Name,
+        faculty2Designation: faculty2Designation,
+        signature1: signature1,
+        signature2: signature2,
+        generatedAt: new Date().toISOString(),
+        certificateNumber: `CERT-${String(index + 1).padStart(3, '0')}`
+      }));
 
       // Store the generated certificates in localStorage for Library page
       const projectData = {
         id: `PROJECT-${Date.now()}`,
         name: `${subject} - Certificate Project`,
         subject: subject,
-        templateUsed: certificateTemplates[selectedTemplate].name,
-        templateId: selectedTemplate,
+        templateUsed: certificateTemplates.find(t => t.id === selectedTemplate)?.name || 'Selected Template',
+        templateFile: certificateTemplates.find(t => t.id === selectedTemplate)?.file,
         certificates: certificates,
         studentData: studentData,
         faculty1Name: faculty1Name,
@@ -372,8 +233,7 @@ const CertificateGenerator = () => {
         signature1: signature1,
         signature2: signature2,
         createdAt: new Date().toISOString(),
-        totalCertificates: certificates.length,
-        zipBlob: await zip.generateAsync({ type: 'blob' })
+        totalCertificates: certificates.length
       };
 
       // Save to localStorage
@@ -384,7 +244,7 @@ const CertificateGenerator = () => {
       setGeneratedCertificates(certificates);
       
       // Show success message
-      alert(`Successfully generated ${certificates.length} certificates as PDFs! Redirecting to Library...`);
+      alert(`Successfully generated ${certificates.length} certificates! Redirecting to Library...`);
       
       // Navigate to Library page
       navigate('/library');
@@ -451,14 +311,14 @@ const CertificateGenerator = () => {
                   <FileText size={24} color="#2563EB" />
                   <h3 className="section-title">Upload Student Data</h3>
                 </div>
-                <input
-                  type="file"
+            <input
+              type="file"
                   accept=".csv,.xlsx,.xls"
                   ref={fileInputRef}
                   onChange={handleFileUpload}
                   className="hidden-input"
-                />
-                <button
+            />
+            <button
                   onClick={() => fileInputRef.current?.click()}
                   className="upload-button"
                 >
@@ -466,7 +326,7 @@ const CertificateGenerator = () => {
                   <span className="button-text">
                     {file ? file.name : 'Choose CSV/Excel File'}
                   </span>
-                </button>
+            </button>
                 <p className="file-hint">
                   Supported formats: CSV, Excel (.xlsx, .xls)<br/>
                   Required columns: Name (or Student Name), Email
@@ -474,15 +334,15 @@ const CertificateGenerator = () => {
                 {parseError && (
                   <div className="error-message">
                     <span style={{ color: '#EF4444' }}>Error: {parseError}</span>
-                  </div>
-                )}
+              </div>
+            )}
                 {studentData.length > 0 && (
                   <div className="success-message">
                     <Users size={16} />
                     <span>{studentData.length} students loaded successfully</span>
-                  </div>
-                )}
               </div>
+            )}
+          </div>
 
               {/* Subject Section */}
               <div className="section subject-section">
@@ -497,22 +357,7 @@ const CertificateGenerator = () => {
                 <p className="font-size-info">
                   Font size adjusts automatically: {calculateFontSize(subject)}px
                 </p>
-              </div>
-
-              {/* Custom Message Section */}
-              <div className="section custom-message-section">
-                <h3 className="section-title">Custom Message (Optional)</h3>
-                <textarea
-                  value={customMessage}
-                  onChange={(e) => setCustomMessage(e.target.value)}
-                  placeholder="Enter a custom message that will appear on the certificate (replaces {{CUSTOM_MESSAGE}} placeholder)..."
-                  className="textarea"
-                  rows={3}
-                />
-                <p className="form-hint">
-                  This message will replace the {'{{CUSTOM_MESSAGE}}'} placeholder in the certificate template. If left empty, the subject will be used.
-                </p>
-              </div>
+          </div>
 
               {/* Signature Upload Section */}
               <div className="signature-grid">
@@ -628,138 +473,56 @@ const CertificateGenerator = () => {
               </div>
             </div>
             
-            <div className="templates-container">
-              <div className="templates-grid">
-                {certificateTemplates.map((template) => {
-                  const colors = getTemplateColors(template.color);
-                  const isSelected = selectedTemplate === template.id;
-                  
-                  return (
-                    <div
-                      key={template.id}
-                      onClick={() => setSelectedTemplate(template.id)}
-                      className={`template-card ${isSelected ? 'selected' : ''}`}
-                      data-color={template.color}
-                    >
-                      {/* Certificate Preview */}
-                      <div 
-                        className="certificate-preview"
-                        style={{ background: `linear-gradient(135deg, ${colors.light}, ${colors.secondary})` }}
-                      >
-                        <div 
-                          className="ornamental-border"
-                          style={{ borderColor: colors.primary }}
-                        >
-                          {/* Template Preview Content */}
-                          <div className="template-preview-content">
-                            <div className="preview-header">
-                              <div 
-                                className="preview-logo"
-                                style={{ backgroundColor: colors.primary }}
-                              ></div>
-                              <div 
-                                className="preview-title"
-                                style={{ color: colors.primary }}
-                              >
-                                CERTIFICATE
-                              </div>
-                            </div>
-                            
-                            <div className="preview-body">
-                              <div 
-                                className="preview-text"
-                                style={{ color: colors.dark }}
-                              >
-                                This is to certify that
-                              </div>
-                              <div 
-                                className="preview-student-name"
-                                style={{ borderColor: colors.primary }}
-                              >
-                                Student Name
-                              </div>
-                              <div 
-                                className="preview-message"
-                                style={{ color: colors.dark }}
-                              >
-                                {template.description}
-                              </div>
-                            </div>
-                            
-                            <div className="preview-signatures">
-                              <div className="preview-signature">
-                                <div 
-                                  className="preview-signature-line"
-                                  style={{ borderColor: colors.primary }}
-                                ></div>
-                                <div 
-                                  className="preview-signature-text"
-                                  style={{ color: colors.dark }}
-                                >
-                                  Faculty 1
-                                </div>
-                              </div>
-                              <div className="preview-signature">
-                                <div 
-                                  className="preview-signature-line"
-                                  style={{ borderColor: colors.primary }}
-                                ></div>
-                                <div 
-                                  className="preview-signature-text"
-                                  style={{ color: colors.dark }}
-                                >
-                                  Faculty 2
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* Template Info */}
-                      <div 
-                        className="template-info"
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 p-6">
+              {certificateTemplates.map((template) => {
+                const isSelected = selectedTemplate === template.id;
+                
+                return (
+                  <div
+                    key={template.id}
+                    className={`bg-white rounded-xl overflow-hidden shadow-lg hover:scale-105 transition-transform duration-300 cursor-pointer ${
+                      isSelected ? 'ring-4 ring-blue-500 ring-opacity-50' : ''
+                    }`}
+                    onClick={() => setSelectedTemplate(template.id)}
+                  >
+                    <div className="relative">
+                      <iframe 
+                        src={template.file}
+                        className="w-full h-[300px] scale-75 origin-top border-0"
                         style={{ 
-                          backgroundColor: isSelected ? colors.primary : '#F8FAFC',
-                          color: isSelected ? '#FFFFFF' : colors.dark
+                          transform: 'scale(0.75)',
+                          transformOrigin: 'top left',
+                          width: '133.33%',
+                          height: '400px'
                         }}
-                      >
-                        <div className="template-title">
-                          {template.name}
-                        </div>
-                        <div 
-                          className="template-category"
-                          style={{ 
-                            color: isSelected ? 'rgba(255,255,255,0.9)' : colors.primary 
-                          }}
-                        >
-                          {template.type} Certificate
-                        </div>
-                        <div 
-                          className="template-description"
-                          style={{ 
-                            color: isSelected ? 'rgba(255,255,255,0.8)' : '#64748B',
-                            fontSize: '12px',
-                            marginTop: '4px'
-                          }}
-                        >
-                          {template.description}
-                        </div>
-                      </div>
-
-                      {/* Selection Indicator */}
+                        title={`Preview of ${template.name}`}
+                      />
                       {isSelected && (
-                        <div 
-                          className="selected-badge"
-                          style={{ backgroundColor: colors.primary }}
-                        >
-                          <span className="selected-icon">✓</span>
+                        <div className="absolute top-2 right-2 bg-blue-600 text-white rounded-full w-8 h-8 flex items-center justify-center">
+                          <span className="text-sm font-bold">✓</span>
                         </div>
                       )}
                     </div>
-                  );
-                })}
-              </div>
+                    <div className="p-4">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-2">{template.name}</h3>
+                      <p className="text-sm text-gray-600 mb-4">{template.description}</p>
+                      <button
+                        className={`w-full py-2 px-4 rounded-lg font-semibold transition-colors duration-200 ${
+                          isSelected 
+                            ? 'bg-blue-600 text-white hover:bg-blue-700' 
+                            : 'bg-gray-100 text-gray-700 hover:bg-gray-200'
+                        }`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          setSelectedTemplate(template.id);
+                        }}
+                      >
+                        {isSelected ? 'Selected' : 'Use This Template'}
+                      </button>
+                    </div>
+                  </div>
+                );
+              })}
             </div>
           </div>
         </div>
