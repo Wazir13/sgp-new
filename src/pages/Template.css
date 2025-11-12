@@ -1,81 +1,138 @@
+/* Template Page Styles */
 .template-page {
-  padding: 30px;
-  background-color: #f4f7fa;
+  padding: 6rem 2rem 2rem;
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  background: linear-gradient(135deg, #f8fafc 0%, #e2e8f0 100%);
   min-height: 100vh;
-  animation: fadeIn 0.6s ease-in;
 }
 
 .template-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 30px;
+  text-align: center;
+  margin-bottom: 3rem;
 }
 
 .template-title {
-  font-size: 2rem;
-  font-weight: bold;
-  color: #2d3e50;
+  font-size: 2.5rem;
+  font-weight: 700;
+  color: #1e293b;
+  margin-bottom: 0.5rem;
 }
 
-.filter-btn {
-  background-color: #2f80ed;
-  color: #fff;
-  padding: 10px 18px;
-  border: none;
-  border-radius: 8px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  font-weight: 500;
-}
-
-.filter-btn:hover {
-  background-color: #1957c2;
-  transform: scale(1.05);
+.template-subtitle {
+  font-size: 1.125rem;
+  color: #64748b;
+  margin: 0;
 }
 
 .template-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
-  gap: 25px;
+  grid-template-columns: repeat(auto-fit, minmax(350px, 1fr));
+  gap: 2rem;
+  max-width: 1400px;
+  margin: 0 auto;
 }
 
 .template-card {
-  background-color: #fff;
+  background: white;
   border-radius: 16px;
-  overflow: hidden;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
-  transition: all 0.4s ease;
-  transform: scale(1);
-  position: relative;
+  box-shadow: 0 4px 6px rgba(0, 0, 0, 0.05);
+  border: 1px solid #e2e8f0;
+  transition: all 0.3s ease;
   cursor: pointer;
+  overflow: hidden;
 }
 
 .template-card:hover {
-  transform: translateY(-10px) scale(1.03);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.15);
+  transform: translateY(-8px);
+  box-shadow: 0 20px 40px rgba(0, 0, 0, 0.15);
+  border-color: #3b82f6;
+}
+
+.template-image-container {
+  position: relative;
+  overflow: hidden;
 }
 
 .template-img {
   width: 100%;
-  height: 160px;
+  height: 250px;
   object-fit: cover;
-  border-bottom: 1px solid #ddd;
-  transition: transform 0.4s ease;
+  transition: transform 0.3s ease;
 }
 
 .template-card:hover .template-img {
   transform: scale(1.05);
 }
 
-.template-name {
-  padding: 15px;
-  text-align: center;
-  font-weight: 600;
-  color: #333;
+.template-overlay {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  background: rgba(0, 0, 0, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  opacity: 0;
+  transition: opacity 0.3s ease;
 }
 
-@keyframes fadeIn {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+.template-card:hover .template-overlay {
+  opacity: 1;
+}
+
+.select-template-button {
+  background: #3b82f6;
+  color: white;
+  border: none;
+  padding: 0.75rem 1.5rem;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.select-template-button:hover {
+  background: #2563eb;
+  transform: translateY(-2px);
+}
+
+.template-info {
+  padding: 1.5rem;
+}
+
+.template-name {
+  font-size: 1.25rem;
+  font-weight: 600;
+  color: #1e293b;
+  margin: 0 0 0.5rem;
+}
+
+.template-description {
+  font-size: 0.875rem;
+  color: #64748b;
+  margin: 0;
+  line-height: 1.5;
+}
+
+/* Responsive Design */
+@media (max-width: 768px) {
+  .template-page {
+    padding: 6rem 1rem 2rem;
+  }
+  
+  .template-title {
+    font-size: 2rem;
+  }
+  
+  .template-grid {
+    grid-template-columns: 1fr;
+    gap: 1.5rem;
+  }
+  
+  .template-img {
+    height: 200px;
+  }
 }

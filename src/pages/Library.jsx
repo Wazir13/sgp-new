@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import './Library.css';
-import { Mail, Users, Calendar, FileText, Archive } from 'lucide-react';
+import { Mail, Users, Calendar, FileText, Archive, Trash2 } from 'lucide-react';
 import { saveAs } from 'file-saver';
 
 const Library = () => {
@@ -16,6 +16,30 @@ const Library = () => {
     const savedProjects = JSON.parse(localStorage.getItem('certificateProjects') || '[]');
     setProjects(savedProjects);
   }, []);
+
+  const deleteProject = (projectId) => {
+    if (!projectId) return;
+    const confirmDelete = window.confirm('Delete this project and its history?');
+    if (!confirmDelete) return;
+
+    const updated = projects.filter(p => p.id !== projectId);
+    setProjects(updated);
+    localStorage.setItem('certificateProjects', JSON.stringify(updated));
+
+    if (selectedProject && selectedProject.id === projectId) {
+      setSelectedProject(null);
+      setIsModalOpen(false);
+    }
+  };
+
+  const clearAllProjects = () => {
+    const confirmDelete = window.confirm('Delete all certificate history?');
+    if (!confirmDelete) return;
+    setProjects([]);
+    localStorage.setItem('certificateProjects', JSON.stringify([]));
+    setSelectedProject(null);
+    setIsModalOpen(false);
+  };
 
   const handleSendEmail = async () => {
     if (!selectedProject) return;
@@ -66,7 +90,7 @@ const Library = () => {
   };
 
   // Function to download individual certificate as PDF
-  const downloadCertificatePDF = (certificate) => {
+  const downloadCertificate = (certificate) => {
     if (certificate.pdfBlob) {
       const fileName = `Certificate_${certificate.studentName.replace(/\s+/g, '_')}.pdf`;
       saveAs(certificate.pdfBlob, fileName);
@@ -153,6 +177,12 @@ const Library = () => {
       <div className="library-header">
         <h1>Certificate Library</h1>
         <p>Manage and send your generated certificates</p>
+        {projects.length > 0 && (
+          <button className="action-button secondary" onClick={clearAllProjects} style={{ marginLeft: 'auto' }}>
+            <Trash2 size={16} />
+            Clear All
+          </button>
+        )}
       </div>
 
       {projects.length === 0 ? (
@@ -210,6 +240,13 @@ const Library = () => {
                                         <Archive size={16} />
                                         Download ZIP
                                     </button>
+                    <button
+                        className="action-button secondary"
+                        onClick={() => deleteProject(project.id)}
+                    >
+                        <Trash2 size={16} />
+                        Delete
+                    </button>
                                 </div>
             </div>
           ))}

@@ -4,6 +4,11 @@ import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
 import Papa from 'papaparse';
 import './Certificate.css';
+// Import certificate template images
+import c1 from '../certificates/c1.png';
+import c2 from '../certificates/c2.png';
+import c3 from '../certificates/c3.png';
+import c4 from '../certificates/c4.png';
 
 const CertificateGenerator = () => {
   const navigate = useNavigate();
@@ -16,7 +21,19 @@ const CertificateGenerator = () => {
   const [faculty1Designation, setFaculty1Designation] = useState('');
   const [faculty2Name, setFaculty2Name] = useState('');
   const [faculty2Designation, setFaculty2Designation] = useState('');
-  const [selectedTemplate, setSelectedTemplate] = useState(0);
+  const [selectedTemplate, setSelectedTemplate] = useState(() => {
+    // Check if a template was selected from Template.jsx
+    const savedTemplate = localStorage.getItem('selectedTemplate');
+    if (savedTemplate) {
+      try {
+        const template = JSON.parse(savedTemplate);
+        return template.id;
+      } catch (error) {
+        console.error('Error parsing saved template:', error);
+      }
+    }
+    return 0;
+  });
   const [isGenerating, setIsGenerating] = useState(false);
   const [parseError, setParseError] = useState('');
   const [generatedCertificates, setGeneratedCertificates] = useState([]);
@@ -27,10 +44,10 @@ const CertificateGenerator = () => {
 
   // Real certificate templates (thumbnails + file path)
   const certificateTemplates = [
-    { id: 1, name: 'Template 1', thumb: '/assets/templates/c1-thumb.png', file: '/certificates/c1.html' },
-    { id: 2, name: 'Template 2', thumb: '/assets/templates/c2-thumb.png', file: '/certificates/c2.html' },
-    { id: 3, name: 'Template 3', thumb: '/assets/templates/c3-thumb.png', file: '/certificates/c3.html' },
-    { id: 4, name: 'Template 4', thumb: '/assets/templates/c4-thumb.png', file: '/certificates/c4.html' },
+    { id: 1, name: 'Template 1', thumb: c1, file: '/certificates/c1.html' },
+    { id: 2, name: 'Template 2', thumb: c2, file: '/certificates/c2.html' },
+    { id: 3, name: 'Template 3', thumb: c3, file: '/certificates/c3.html' },
+    { id: 4, name: 'Template 4', thumb: c4, file: '/certificates/c4.html' },
   ];
 
   // File parsing function for both Excel and CSV
@@ -280,7 +297,7 @@ const CertificateGenerator = () => {
         </div>
 
         <div className="main-layout">
-          {/* Left Panel - 60% */}
+          {/* Left Panel - Certificate Details */}
           <div className="left-panel">
             <div className="sections">
               {/* File Upload Section */}
@@ -463,7 +480,7 @@ const CertificateGenerator = () => {
                     >
                       <img src={template.thumb} alt={template.name} className="template-img" />
                       <div className="template-info">
-                        <div className="template-title">{template.name}</div>
+                        <div className="template-title"><h6>{template.name}</h6></div>
                         <button
                           className="select-button"
                           onClick={(e) => {

@@ -34,6 +34,7 @@ const MainLayout = () => {
         <Route path="/signup" element={<Signup />} />
         <Route path="/login" element={<Login />} />
         <Route path="/certificate" element={<Certificate />} />
+        
         <Route path="/template" element={<Template />} />
         <Route path="/library" element={<Library />} />
       </Routes>
