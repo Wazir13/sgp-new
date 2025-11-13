@@ -6,6 +6,21 @@ const jwt = require('jsonwebtoken');
 const nodemailer = require('nodemailer');
 require('dotenv').config();
 
+const {
+  MONGODB_URI = 'mongodb://127.0.0.1:27017/sgp',
+  JWT_SECRET = 'development-secret',
+  EMAIL_USER,
+  EMAIL_PASS
+} = process.env;
+
+if (!process.env.MONGODB_URI) {
+  console.warn('[server] MONGODB_URI not set. Falling back to mongodb://127.0.0.1:27017/sgp');
+}
+
+if (!process.env.JWT_SECRET) {
+  console.warn('[server] JWT_SECRET not set. Falling back to an insecure development secret. Do not use this in production.');
+}
+
 // Enable better error logging
 mongoose.set('debug', true);
 
@@ -18,7 +33,9 @@ app.use(cors());
 app.use(express.json());
 
 // MongoDB Connection with detailed error handling
-mongoose.connect(process.env.MONGODB_URI)
+mongoose.connect(MONGODB_URI, {
+  serverSelectionTimeoutMS: 10_000
+})
   .then(() => {
     console.log('Connected to MongoDB successfully');
     console.log('Database name:', mongoose.connection.name);
@@ -90,11 +107,7 @@ app.post('/api/signup', async (req, res) => {
 
     // Create token
     console.log('Generating token...');
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: '24h' }
-    );
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '24h' });
 
     console.log('Signup successful for:', email);
     res.status(201).json({ 
@@ -125,14 +138,21 @@ app.post('/api/signup', async (req, res) => {
 // Certificate Routes
 app.post('/api/certificates', async (req, res) => {
   try {
-    const { name, type, data, templateUsed } = req.body;
+    const {
+      name,
+      type,
+      data = {},
+      templateUsed,
+      certificates = [],
+      studentData = []
+    } = req.body;
     const token = req.headers.authorization?.split(' ')[1];
     
     if (!token) {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.userId;
 
     const certificate = new Certificate({
@@ -140,7 +160,9 @@ app.post('/api/certificates', async (req, res) => {
       name,
       type,
       data,
-      templateUsed
+      templateUsed,
+      certificates: Array.isArray(certificates) ? certificates : [],
+      studentData: Array.isArray(studentData) ? studentData : []
     });
 
     await certificate.save();
@@ -162,7 +184,7 @@ app.get('/api/certificates', async (req, res) => {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.userId;
 
     const certificates = await Certificate.find({ userId });
@@ -181,7 +203,7 @@ app.get('/api/certificates/:id', async (req, res) => {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.userId;
 
     const certificate = await Certificate.findOne({
@@ -217,13 +239,9 @@ app.post('/api/login', async (req, res) => {
     }
 
     // Create token
-    const token = jwt.sign(
-      { userId: user._id },
-      process.env.JWT_SECRET,
-      { expiresIn: '24h' }
-    );
+    const token = jwt.sign({ userId: user._id }, JWT_SECRET, { expiresIn: '24h' });
 
-    res.json({ token, userId: user._id });
+    res.json({ token, userId: user._id, name: user.name });
   } catch (error) {
     console.error('Login error:', error);
     res.status(500).json({ message: 'Server error' });
@@ -240,7 +258,7 @@ app.post('/api/certificates/send-email', async (req, res) => {
       return res.status(401).json({ message: 'Authentication required' });
     }
 
-    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const decoded = jwt.verify(token, JWT_SECRET);
     const userId = decoded.userId;
 
     // Find the project certificates
@@ -250,22 +268,37 @@ app.post('/api/certificates/send-email', async (req, res) => {
       return res.status(404).json({ message: 'Project not found' });
     }
 
+    const certificateEntries = Array.isArray(project.certificates)
+      ? project.certificates
+      : Array.isArray(project.data?.certificates)
+        ? project.data.certificates
+        : [];
+
+    if (!certificateEntries.length) {
+      return res.status(400).json({ message: 'No certificates available to send' });
+    }
+
+    if (!EMAIL_USER || !EMAIL_PASS) {
+      console.error('Email credentials not configured. Set EMAIL_USER and EMAIL_PASS in the environment to enable emailing certificates.');
+      return res.status(500).json({ message: 'Email service not configured' });
+    }
+
     // Configure nodemailer
     const transporter = nodemailer.createTransport({
       service: 'gmail',
       auth: {
-        user: process.env.EMAIL_USER,
-        pass: process.env.EMAIL_PASS,
-      },
+        user: EMAIL_USER,
+        pass: EMAIL_PASS
+      }
     });
 
     // Send emails to all students
-    const emailPromises = project.certificates.map((cert) => {
+    const emailPromises = certificateEntries.map(cert => {
       const mailOptions = {
-        from: process.env.EMAIL_USER,
-        to: cert.email,
+        from: EMAIL_USER,
+        to: cert.studentEmail || cert.email,
         subject: `Certificate for ${project.name}`,
-        text: `${message}\n\nCertificate Details:\nName: ${cert.name}\nTemplate: ${project.templateUsed}\nDate: ${new Date(project.createdAt).toLocaleString()}`,
+        text: `${message}\n\nCertificate Details:\nName: ${cert.studentName || cert.name}\nTemplate: ${project.templateUsed}\nDate: ${new Date(project.createdAt).toLocaleString()}`
       };
 
       return transporter.sendMail(mailOptions);
