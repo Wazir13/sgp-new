@@ -83,6 +83,7 @@
 }
 
 .profile-wrapper {
+  position: relative;
   cursor: pointer;
 }
 
@@ -94,12 +95,101 @@
   border-radius: 8px;
   color: #1f2937;
   transition: all 0.3s ease;
+  position: relative;
 }
 
 .profile-icon:hover {
   background: rgba(79, 70, 229, 0.1);
   color: #4f46e5;
   transform: translateY(-2px);
+}
+
+.dropdown-arrow {
+  transition: transform 0.3s ease;
+  margin-left: 0.25rem;
+}
+
+.dropdown-arrow.open {
+  transform: rotate(180deg);
+}
+
+.profile-dropdown {
+  position: absolute;
+  top: calc(100% + 0.5rem);
+  right: 0;
+  background: white;
+  border-radius: 12px;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1), 0 0 0 1px rgba(0, 0, 0, 0.05);
+  min-width: 200px;
+  padding: 0.5rem;
+  z-index: 1000;
+  animation: slideDownFade 0.2s ease-out;
+  overflow: hidden;
+}
+
+@keyframes slideDownFade {
+  from {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.dropdown-item {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.75rem 1rem;
+  border-radius: 8px;
+  color: #1f2937;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-weight: 500;
+}
+
+.dropdown-item:hover {
+  background: rgba(79, 70, 229, 0.1);
+  color: #4f46e5;
+  transform: translateX(4px);
+}
+
+.dropdown-item svg {
+  transition: transform 0.2s ease;
+}
+
+.dropdown-item:hover svg {
+  transform: scale(1.1);
+}
+
+.dropdown-item.logout {
+  color: #dc2626;
+  margin-top: 0.25rem;
+  padding-top: 0.875rem;
+  padding-bottom: 0.875rem;
+  border-top: 1px solid rgba(0, 0, 0, 0.08);
+}
+
+.dropdown-item.logout:hover {
+  background: rgba(220, 38, 38, 0.08);
+  color: #dc2626;
+  transform: translateX(4px);
+}
+
+.dropdown-item.logout svg {
+  color: #dc2626;
+}
+
+.dropdown-item.logout:hover svg {
+  transform: scale(1.1);
+}
+
+.dropdown-divider {
+  height: 1px;
+  background: rgba(0, 0, 0, 0.1);
+  margin: 0.5rem 0;
 }
 
 /* Animation for navbar items on page load */

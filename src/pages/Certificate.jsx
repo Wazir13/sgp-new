@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { Upload, FileText, Users, Download, Image } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
@@ -12,6 +12,15 @@ import c4 from '../certificates/c4.png';
 
 const CertificateGenerator = () => {
   const navigate = useNavigate();
+
+  useEffect(() => {
+    // Check if user is logged in
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
+      localStorage.setItem('redirectAfterLogin', '/certificate');
+      navigate('/login');
+    }
+  }, [navigate]);
   const [file, setFile] = useState(null);
   const [studentData, setStudentData] = useState([]);
   const [subject, setSubject] = useState('');
@@ -198,9 +207,9 @@ const CertificateGenerator = () => {
       // Generate certificates for each student
       const certificates = studentData.map((student, index) => ({
         id: `CERT-${Date.now()}-${index + 1}`,
-        studentName: student.name,
-        studentEmail: student.email,
-        studentRollNo: student.rollNo,
+        studentName: student.name || student.Name || student['Student Name'],
+        studentEmail: student.email || student.Email || student['Email'],
+        studentRollNo: student.rollNo || student.roll || student['Roll No'] || student['Roll Number'],
         subject: subject,
         templateId: selectedTemplate,
         faculty1Name: faculty1Name,
@@ -213,12 +222,15 @@ const CertificateGenerator = () => {
         certificateNumber: `CERT-${String(index + 1).padStart(3, '0')}`
       }));
 
-      // Store the generated certificates in localStorage for Library page
+      // Prepare project data
+      const projectName = `${subject} - Certificate Project`;
+      const templateUsed = `Template ${selectedTemplate + 1}`;
+      
       const projectData = {
         id: `PROJECT-${Date.now()}`,
-        name: `${subject} - Certificate Project`,
+        name: projectName,
         subject: subject,
-        templateUsed: `Template ${selectedTemplate + 1}`,
+        templateUsed: templateUsed,
         certificates: certificates,
         studentData: studentData,
         faculty1Name: faculty1Name,
@@ -231,7 +243,51 @@ const CertificateGenerator = () => {
         totalCertificates: certificates.length
       };
 
-      // Save to localStorage
+      // Get authentication token
+      const token = localStorage.getItem('token');
+      
+      if (!token) {
+        alert('Authentication required. Please login again.');
+        navigate('/login');
+        return;
+      }
+
+      // Save to MongoDB API (for Certificates.jsx)
+      try {
+        const apiResponse = await fetch('http://localhost:5000/api/certificates', {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${token}`,
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            name: projectName,
+            type: subject,
+            templateUsed: templateUsed,
+            certificates: certificates,
+            studentData: studentData,
+            data: {
+              faculty1Name: faculty1Name,
+              faculty1Designation: faculty1Designation,
+              faculty2Name: faculty2Name,
+              faculty2Designation: faculty2Designation,
+              signature1: signature1,
+              signature2: signature2
+            }
+          })
+        });
+
+        if (!apiResponse.ok) {
+          const errorData = await apiResponse.json();
+          console.error('API Error:', errorData);
+          // Continue with localStorage save even if API fails
+        }
+      } catch (apiError) {
+        console.error('Error saving to API:', apiError);
+        // Continue with localStorage save even if API fails
+      }
+
+      // Save to localStorage (for Library.jsx)
       const existingProjects = JSON.parse(localStorage.getItem('certificateProjects') || '[]');
       existingProjects.push(projectData);
       localStorage.setItem('certificateProjects', JSON.stringify(existingProjects));
@@ -239,7 +295,7 @@ const CertificateGenerator = () => {
       setGeneratedCertificates(certificates);
       
       // Show success message
-      alert(`Successfully generated ${certificates.length} certificates! Redirecting to Library...`);
+      alert(`Successfully generated ${certificates.length} certificates! They are now available in both Library and My Certificates.`);
       
       // Navigate to Library page
       navigate('/library');

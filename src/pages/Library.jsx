@@ -1,9 +1,11 @@
 import React, { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import './Library.css';
 import { Mail, Users, Calendar, FileText, Archive, Trash2 } from 'lucide-react';
 import { saveAs } from 'file-saver';
 
 const Library = () => {
+  const navigate = useNavigate();
   const [projects, setProjects] = useState([]);
   const [selectedProject, setSelectedProject] = useState(null);
   const [customMessage, setCustomMessage] = useState('');
@@ -12,10 +14,18 @@ const Library = () => {
   const [emailStatus, setEmailStatus] = useState({});
 
   useEffect(() => {
+    // Check if user is logged in
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
+      localStorage.setItem('redirectAfterLogin', '/library');
+      navigate('/login');
+      return;
+    }
+
     // Load projects from localStorage
     const savedProjects = JSON.parse(localStorage.getItem('certificateProjects') || '[]');
     setProjects(savedProjects);
-  }, []);
+  }, [navigate]);
 
   const deleteProject = (projectId) => {
     if (!projectId) return;

@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import './Template.css';
 
@@ -11,6 +11,15 @@ import c4 from '../certificates/c4.png';
 const Template = () => {
   const navigate = useNavigate();
 
+  useEffect(() => {
+    // Check if user is logged in
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
+      localStorage.setItem('redirectAfterLogin', '/template');
+      navigate('/login');
+    }
+  }, [navigate]);
+
   // Array of certificate templates
   const certificateTemplates = [
     { id: 1, name: 'Template 1', thumb: c1, description: 'Classic blue and gold design with waves and medal' },
@@ -20,6 +29,15 @@ const Template = () => {
   ];
 
   const handleTemplateSelect = (template) => {
+    // Check if user is logged in before allowing template selection
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
+      localStorage.setItem('redirectAfterLogin', '/certificate');
+      alert('Please login to use templates');
+      navigate('/login');
+      return;
+    }
+
     // Store selected template in localStorage with all necessary information
     const templateData = {
       id: template.id,

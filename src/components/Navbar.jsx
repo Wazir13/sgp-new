@@ -1,22 +1,59 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import './Navbar.css';
 
 const Navbar = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
+  const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const dropdownRef = useRef(null);
   const navigate = useNavigate();
 
   useEffect(() => {
-    const loggedInStatus = localStorage.getItem("isLoggedIn") === "true";
-    setIsLoggedIn(loggedInStatus);
+    const checkLoginStatus = () => {
+      const loggedInStatus = localStorage.getItem("isLoggedIn") === "true";
+      setIsLoggedIn(loggedInStatus);
+    };
+
+    // Check on mount
+    checkLoginStatus();
+
+    // Listen for storage changes (when login happens in another tab/component)
+    const handleStorageChange = (e) => {
+      if (e.key === 'isLoggedIn') {
+        checkLoginStatus();
+      }
+    };
+
+    // Listen for custom login event
+    const handleLoginEvent = () => {
+      checkLoginStatus();
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('loginStateChanged', handleLoginEvent);
 
     const handleScroll = () => {
       setIsScrolled(window.scrollY > 50);
     };
 
     window.addEventListener('scroll', handleScroll);
-    return () => window.removeEventListener('scroll', handleScroll);
+
+    // Close dropdown when clicking outside
+    const handleClickOutside = (event) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
+        setIsDropdownOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+
+    return () => {
+      window.removeEventListener('scroll', handleScroll);
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('loginStateChanged', handleLoginEvent);
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
   }, []);
 
   const handleLogout = () => {
@@ -25,9 +62,32 @@ const Navbar = () => {
     localStorage.removeItem("token");
     localStorage.removeItem("userId");
     localStorage.removeItem("userName");
+    localStorage.removeItem("userEmail");
     sessionStorage.removeItem("loggedInUser");
     setIsLoggedIn(false);
+    setIsDropdownOpen(false);
+    // Dispatch custom event to notify other components
+    window.dispatchEvent(new Event('loginStateChanged'));
     navigate("/login");
+  };
+
+  const toggleDropdown = () => {
+    setIsDropdownOpen(!isDropdownOpen);
+  };
+
+  const handleDropdownItemClick = (path) => {
+    setIsDropdownOpen(false);
+    navigate(path);
+  };
+
+  const handleNavLinkClick = (e, path) => {
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
+      e.preventDefault();
+      localStorage.setItem('redirectAfterLogin', path);
+      alert('Please login to access this feature');
+      navigate('/login');
+    }
   };
 
   return (
@@ -43,19 +103,31 @@ const Navbar = () => {
           </svg>
           <span>Home</span>
         </Link>
-        <Link to="/Certificate" className="nav-link">
+        <Link 
+          to="/certificate" 
+          className="nav-link"
+          onClick={(e) => handleNavLinkClick(e, '/certificate')}
+        >
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="m8.333 15.833-2.5-2.5 2.5-2.5.834.834-1.667 1.666 1.667 1.667-.834.833Zm3.334 0-.834-.833 1.667-1.667-1.667-1.666.834-.834 2.5 2.5-2.5 2.5Z"/>
           </svg>
           <span>Certificate</span>
         </Link>
-        <Link to="/Template" className="nav-link">
+        <Link 
+          to="/template" 
+          className="nav-link"
+          onClick={(e) => handleNavLinkClick(e, '/template')}
+        >
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="M5 17.5v-15h10v15H5Zm1.667-1.667h6.666V4.167H6.667v11.666Z"/>
           </svg>
           <span>Template</span>
         </Link>
-        <Link to="/Library" className="nav-link">
+        <Link 
+          to="/library" 
+          className="nav-link"
+          onClick={(e) => handleNavLinkClick(e, '/library')}
+        >
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="M5 15V5h10v10H5Zm1.667-1.667h6.666V6.667H6.667v6.666Z"/>
           </svg>
@@ -65,13 +137,54 @@ const Navbar = () => {
 
       <div className="nav-auth">
         {isLoggedIn ? (
-          <div className="profile-wrapper" onClick={handleLogout}>
-            <div className="profile-icon" title="Profile">
+          <div className="profile-wrapper" ref={dropdownRef}>
+            <div className="profile-icon" onClick={toggleDropdown} title="Profile">
               <svg xmlns="http://www.w3.org/2000/svg" height="24" width="24" fill="currentColor">
                 <path d="M12 12q-1.65 0-2.825-1.175Q8 9.65 8 8q0-1.65 1.175-2.825Q10.35 4 12 4q1.65 0 2.825 1.175Q16 6.35 16 8q0 1.65-1.175 2.825Q13.65 12 12 12Zm-8 8v-2.8q0-.85.438-1.563.437-.712 1.162-1.087 1.55-.775 3.15-1.163Q10.35 13 12 13t3.25.387q1.6.388 3.15 1.163.725.375 1.162 1.087Q20 16.35 20 17.2V20H4Z"/>
               </svg>
-              <span>Profile</span>
+              <span>{localStorage.getItem("userName") || "Profile"}</span>
+              <svg 
+                xmlns="http://www.w3.org/2000/svg" 
+                height="16" 
+                width="16" 
+                fill="currentColor"
+                className={`dropdown-arrow ${isDropdownOpen ? 'open' : ''}`}
+              >
+                <path d="M8 12.5 3.5 8l1.4-1.4L8 9.7l3.1-3.1L12.5 8Z"/>
+              </svg>
             </div>
+            {isDropdownOpen && (
+              <div className="profile-dropdown">
+                <div 
+                  className="dropdown-item"
+                  onClick={() => handleDropdownItemClick('/profile')}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
+                    <path d="M12 12q-1.65 0-2.825-1.175Q8 9.65 8 8q0-1.65 1.175-2.825Q10.35 4 12 4q1.65 0 2.825 1.175Q16 6.35 16 8q0 1.65-1.175 2.825Q13.65 12 12 12Zm-8 8v-2.8q0-.85.438-1.563.437-.712 1.162-1.087 1.55-.775 3.15-1.163Q10.35 13 12 13t3.25.387q1.6.388 3.15 1.163.725.375 1.162 1.087Q20 16.35 20 17.2V20H4Z"/>
+                  </svg>
+                  <span>My Profile</span>
+                </div>
+                <div 
+                  className="dropdown-item"
+                  onClick={() => handleDropdownItemClick('/certificates')}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
+                    <path d="M5 17.5v-15h10v15H5Zm1.667-1.667h6.666V4.167H6.667v11.666Z"/>
+                  </svg>
+                  <span>My Certificates</span>
+                </div>
+                <div className="dropdown-divider"></div>
+                <div 
+                  className="dropdown-item logout"
+                  onClick={handleLogout}
+                >
+                  <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
+                    <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v1"/>
+                  </svg>
+                  <span>Logout</span>
+                </div>
+              </div>
+            )}
           </div>
         ) : (
           <button className="get-started-btn" onClick={() => navigate('/login')}>

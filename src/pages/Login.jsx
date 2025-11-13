@@ -45,9 +45,23 @@ function Login() {
       localStorage.setItem('token', data.token);
       localStorage.setItem('userId', data.userId);
       localStorage.setItem('isLoggedIn', 'true');
+      if (data.name) {
+        localStorage.setItem('userName', data.name);
+      }
+      localStorage.setItem('userEmail', formData.email);
       sessionStorage.setItem("loggedInUser", formData.email);
 
-      navigate('/');
+      // Dispatch event to notify Navbar of login state change
+      window.dispatchEvent(new Event('loginStateChanged'));
+
+      // Check if there's a redirect destination stored
+      const redirectPath = localStorage.getItem('redirectAfterLogin');
+      if (redirectPath) {
+        localStorage.removeItem('redirectAfterLogin');
+        navigate(redirectPath);
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       setError(err.message);
       console.error('Login error:', err);

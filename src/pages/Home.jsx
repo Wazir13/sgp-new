@@ -6,6 +6,19 @@ import './Home.css';
 const Home = () => {
   const navigate = useNavigate();
 
+  const handleGenerateClick = () => {
+    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
+    if (!isLoggedIn) {
+      // Store the intended destination
+      localStorage.setItem('redirectAfterLogin', '/certificate');
+      // Show a message or alert
+      alert('Please login to generate certificates');
+      navigate('/login');
+    } else {
+      navigate('/certificate');
+    }
+  };
+
   useEffect(() => {
     const observer = new IntersectionObserver(
       (entries) => {
@@ -42,7 +55,7 @@ const Home = () => {
           </p>
           <button 
             className="generate-btn"
-            onClick={() => navigate('/certificate')}
+            onClick={handleGenerateClick}
           >
             Generate Certificate
             <span className="btn-icon">→</span>

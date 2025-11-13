@@ -58,9 +58,19 @@ function Signup() {
       localStorage.setItem('userId', data.userId);
       localStorage.setItem('isLoggedIn', 'true');
       localStorage.setItem('userName', formData.name);
+      localStorage.setItem('userEmail', formData.email);
       
-      // Navigate to home page
-      navigate('/');
+      // Dispatch event to notify Navbar of login state change
+      window.dispatchEvent(new Event('loginStateChanged'));
+      
+      // Check if there's a redirect destination stored
+      const redirectPath = localStorage.getItem('redirectAfterLogin');
+      if (redirectPath) {
+        localStorage.removeItem('redirectAfterLogin');
+        navigate(redirectPath);
+      } else {
+        navigate('/');
+      }
     } catch (err) {
       console.error('Signup error:', err);
       setError(err.message || 'Failed to sign up. Please try again.');
