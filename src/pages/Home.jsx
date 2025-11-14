@@ -1,6 +1,7 @@
 import React, { useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import Navbar from '../components/Navbar';
+import collegeImage from '../image/college.jpg';
 import './Home.css';
 
 const Home = () => {
@@ -62,22 +63,18 @@ const Home = () => {
           </button>
           <div className="hero-stats">
             <div className="stat-item">
-              <span className="stat-number">50K+</span>
-              <span className="stat-label">Certificates Generated</span>
+              <span className="stat-number">Instant</span>
+              <span className="stat-label">Certificates Generation</span>
             </div>
             <div className="stat-divider"></div>
             <div className="stat-item">
-              <span className="stat-number">10K+</span>
+              <span className="stat-number">So Many</span>
               <span className="stat-label">Happy Users</span>
             </div>
           </div>
         </div>
         <div className="hero-visual animate-on-scroll">
-          <div className="certificate-preview">
-            <div className="certificate-card main"></div>
-            <div className="certificate-card overlay-1"></div>
-            <div className="certificate-card overlay-2"></div>
-          </div>
+          <img src={collegeImage} alt="College" className="hero-image" />
         </div>
       </section>
 

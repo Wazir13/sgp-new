@@ -1,4 +1,4 @@
-import React, { useState, useRef, useEffect } from 'react';
+import React, { useState, useRef } from 'react';
 import { Upload, FileText, Users, Download, Image } from 'lucide-react';
 import { useNavigate } from 'react-router-dom';
 import * as XLSX from 'xlsx';
@@ -12,15 +12,6 @@ import c4 from '../certificates/c4.png';
 
 const CertificateGenerator = () => {
   const navigate = useNavigate();
-
-  useEffect(() => {
-    // Check if user is logged in
-    const isLoggedIn = localStorage.getItem('isLoggedIn') === 'true';
-    if (!isLoggedIn) {
-      localStorage.setItem('redirectAfterLogin', '/certificate');
-      navigate('/login');
-    }
-  }, [navigate]);
   const [file, setFile] = useState(null);
   const [studentData, setStudentData] = useState([]);
   const [subject, setSubject] = useState('');
@@ -50,6 +41,438 @@ const CertificateGenerator = () => {
   const fileInputRef = useRef(null);
   const signature1Ref = useRef(null);
   const signature2Ref = useRef(null);
+
+  // Helper function to generate PDF from HTML
+  const generatePDFFromHTML = async (htmlContent, studentName) => {
+    try {
+      const { default: html2canvas } = await import('html2canvas');
+      const { default: jsPDF } = await import('jspdf');
+      
+      const tempContainer = document.createElement('div');
+      tempContainer.innerHTML = htmlContent;
+      tempContainer.style.position = 'absolute';
+      tempContainer.style.left = '-9999px';
+      tempContainer.style.top = '-9999px';
+      tempContainer.style.width = '1056px';
+      tempContainer.style.height = '816px';
+      document.body.appendChild(tempContainer);
+      
+      return new Promise((resolve, reject) => {
+        setTimeout(async () => {
+          try {
+            const canvas = await html2canvas(tempContainer, {
+              scale: 2,
+              useCORS: true,
+              allowTaint: true,
+              backgroundColor: '#ffffff',
+              width: 1056,
+              height: 816
+            });
+            
+            const imgData = canvas.toDataURL('image/png');
+            const pdf = new jsPDF('landscape', 'mm', 'a4');
+            
+            const imgWidth = 297;
+            const imgHeight = (canvas.height * imgWidth) / canvas.width;
+            
+            pdf.addImage(imgData, 'PNG', 0, 0, imgWidth, imgHeight);
+            
+            const pdfBlob = pdf.output('blob');
+            document.body.removeChild(tempContainer);
+            
+            resolve(pdfBlob);
+          } catch (error) {
+            if (document.body.contains(tempContainer)) {
+              document.body.removeChild(tempContainer);
+            }
+            reject(error);
+          }
+        }, 500);
+      });
+    } catch (error) {
+      console.error('Error generating PDF:', error);
+      throw error;
+    }
+  };
+
+  // Helper function to load and populate certificate template HTML
+  const loadTemplateHTML = async (templateId) => {
+    const templateFiles = {
+      1: '/certificates/c1.html',
+      2: '/certificates/c2.html',
+      3: '/certificates/c3.html',
+      4: '/certificates/c4.html'
+    };
+    
+    const filePath = templateFiles[templateId];
+    if (!filePath) return null;
+    
+    try {
+      const response = await fetch(filePath);
+      const htmlText = await response.text();
+      return htmlText;
+    } catch (error) {
+      console.error('Error loading template:', error);
+      return null;
+    }
+  };
+
+  // Helper function to replace template placeholders with actual data
+  const populateTemplate = (htmlContent, student) => {
+    let html = htmlContent;
+    
+    // Replace all placeholder patterns
+    const replacements = {
+      '{{STUDENT_NAME}}': student.name,
+      '{{student_name}}': student.name,
+      '{{CUSTOM_MESSAGE}}': subject,
+      '{{subject_message}}': subject,
+      '{{FACULTY_1_NAME}}': faculty1Name || 'Faculty Name',
+      '{{faculty1_name}}': faculty1Name || 'Faculty Name',
+      '{{FACULTY_1_DESIGNATION}}': faculty1Designation || 'Designation',
+      '{{faculty1_designation}}': faculty1Designation || 'Designation',
+      '{{FACULTY_2_NAME}}': faculty2Name || 'Faculty Name',
+      '{{faculty2_name}}': faculty2Name || 'Faculty Name',
+      '{{FACULTY_2_DESIGNATION}}': faculty2Designation || 'Designation',
+      '{{faculty2_designation}}': faculty2Designation || 'Designation'
+    };
+    
+    Object.entries(replacements).forEach(([placeholder, value]) => {
+      html = html.replace(new RegExp(placeholder, 'g'), value);
+    });
+    
+    // Replace signature image sources if they exist
+    if (signature1) {
+      // Replace signature1 image - handle both with id and without
+      html = html.replace(/<img([^>]*id="signature1"[^>]*)>/gi, (match) => {
+        let result = match;
+        // Replace or add src attribute
+        if (result.includes('src=')) {
+          result = result.replace(/src="[^"]*"/g, `src="${signature1}"`);
+        } else {
+          result = result.replace(/(<img[^>]*)/, `$1 src="${signature1}"`);
+        }
+        // Show the image
+        if (result.includes('style=')) {
+          result = result.replace(/style="[^"]*"/g, 'style="display:block;"');
+        } else {
+          result = result.replace(/(<img[^>]*)/, `$1 style="display:block;"`);
+        }
+        return result;
+      });
+      // Also handle cases without id attribute
+      html = html.replace(/src="[^"]*signature[^"]*1[^"]*"/gi, `src="${signature1}"`);
+    }
+    if (signature2) {
+      // Replace signature2 image - handle both with id and without
+      html = html.replace(/<img([^>]*id="signature2"[^>]*)>/gi, (match) => {
+        let result = match;
+        // Replace or add src attribute
+        if (result.includes('src=')) {
+          result = result.replace(/src="[^"]*"/g, `src="${signature2}"`);
+        } else {
+          result = result.replace(/(<img[^>]*)/, `$1 src="${signature2}"`);
+        }
+        // Show the image
+        if (result.includes('style=')) {
+          result = result.replace(/style="[^"]*"/g, 'style="display:block;"');
+        } else {
+          result = result.replace(/(<img[^>]*)/, `$1 style="display:block;"`);
+        }
+        return result;
+      });
+      // Also handle cases without id attribute
+      html = html.replace(/src="[^"]*signature[^"]*2[^"]*"/gi, `src="${signature2}"`);
+    }
+    
+    // Fix logo paths - use public logo
+    html = html.replace(/src="[^"]*logo[^"]*"/gi, `src="${window.location.origin}/logo.png"`);
+    
+    return html;
+  };
+
+  // Helper function to generate certificate HTML
+  const generateCertificateHTML = async (student, templateId) => {
+    // Try to load actual template file
+    let htmlContent = await loadTemplateHTML(templateId);
+    
+    // If template file not found, use inline template 1 as fallback
+    if (!htmlContent) {
+      htmlContent = `
+    <!DOCTYPE html>
+    <html lang="en">
+    <head>
+        <meta charset="UTF-8">
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>Certificate</title>
+        <style>
+            * {
+                margin: 0;
+                padding: 0;
+                box-sizing: border-box;
+            }
+            body {
+                font-family: 'Times New Roman', serif;
+                background: white;
+            }
+            .certificate-container {
+                width: 1056px;
+                height: 816px;
+                background: white;
+                position: relative;
+                overflow: hidden;
+            }
+            .wave-top {
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                height: 150px;
+                background: linear-gradient(135deg, #1e303b 0%, #3d7fa6 100%);
+                clip-path: polygon(0 0, 100% 0, 100% 70%, 0 100%);
+                z-index: 1;
+            }
+            .wave-bottom {
+                position: absolute;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                height: 150px;
+                background: linear-gradient(135deg, #2c5f7f 0%, #3d7fa6 100%);
+                clip-path: polygon(0 30%, 100% 0, 100% 100%, 0 100%);
+                z-index: 1;
+            }
+            .wave-accent-top {
+                position: absolute;
+                top: 50px;
+                left: 0;
+                right: 0;
+                height: 80px;
+                background: linear-gradient(90deg, #f4d19b 0%, #e6c58a 100%);
+                clip-path: polygon(0 30%, 100% 0, 100% 70%, 0 100%);
+                z-index: 2;
+            }
+            .wave-accent-bottom {
+                position: absolute;
+                bottom: 50px;
+                left: 0;
+                right: 0;
+                height: 80px;
+                background: linear-gradient(90deg, #e6c58a 0%, #f4d19b 100%);
+                clip-path: polygon(0 0, 100% 30%, 100% 100%, 0 70%);
+                z-index: 2;
+            }
+            .corner-decoration {
+                position: absolute;
+                width: 100px;
+                height: 100px;
+                z-index: 3;
+            }
+            .corner-top-right {
+                top: 50px;
+                right: 50px;
+                border-top: 3px solid #d4af37;
+                border-right: 3px solid #d4af37;
+            }
+            .corner-bottom-left {
+                bottom: 50px;
+                left: 50px;
+                border-bottom: 3px solid #d4af37;
+                border-left: 3px solid #d4af37;
+            }
+            .medal {
+                position: absolute;
+                top: 120px;
+                left: 80px;
+                width: 100px;
+                height: 140px;
+                z-index: 5;
+            }
+            .medal-circle {
+                width: 100px;
+                height: 100px;
+                background: radial-gradient(circle, #f4d03f 0%, #c9a227 100%);
+                border-radius: 50%;
+                border: 4px solid #b8941f;
+                position: relative;
+                box-shadow: 0 5px 20px rgba(0, 0, 0, 0.3);
+            }
+            .medal-circle::before {
+                content: '';
+                position: absolute;
+                top: 50%;
+                left: 50%;
+                transform: translate(-50%, -50%);
+                width: 60px;
+                height: 60px;
+                background: conic-gradient(from 45deg, #f4d03f, #e6c029, #f4d03f);
+                border-radius: 50%;
+            }
+            .medal-ribbon {
+                width: 40px;
+                height: 60px;
+                background: linear-gradient(135deg, #d4af37 0%, #b8941f 100%);
+                position: absolute;
+                bottom: -35px;
+                left: 50%;
+                transform: translateX(-50%);
+                clip-path: polygon(0 0, 100% 0, 100% 80%, 50% 100%, 0 80%);
+            }
+            .content {
+                position: relative;
+                z-index: 4;
+                padding: 180px 100px 100px 220px;
+            }
+            .certificate-title {
+                text-align: center;
+                margin-bottom: 20px;
+            }
+            .title-main {
+                font-size: 72px;
+                font-weight: bold;
+                color: #2c5f7f;
+                letter-spacing: 8px;
+                margin-bottom: 5px;
+            }
+            .title-sub {
+                font-size: 28px;
+                color: #2c5f7f;
+                letter-spacing: 4px;
+                text-transform: uppercase;
+            }
+            .presented-text {
+                text-align: center;
+                font-size: 20px;
+                color: #333;
+                margin-bottom: 15px;
+            }
+            .student-name-section {
+                text-align: center;
+                margin-bottom: 30px;
+                min-height: 80px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .student-name {
+                font-size: 48px;
+                font-weight: bold;
+                color: #2c5f7f;
+                font-family: 'Brush Script MT', cursive;
+                padding: 10px 40px;
+                border-bottom: 3px solid #2c5f7f;
+                display: inline-block;
+                line-height: 1.2;
+            }
+            .message-section {
+                text-align: center;
+                margin: 30px auto;
+                max-width: 750px;
+                min-height: 100px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .custom-message {
+                font-size: 20px;
+                line-height: 1.6;
+                color: #333;
+                font-style: italic;
+            }
+            .signatures-section {
+                display: flex;
+                justify-content: space-between;
+                margin-top: 60px;
+                padding: 0 50px;
+            }
+            .signature-block {
+                text-align: center;
+                width: 280px;
+            }
+            .signature-image {
+                height: 60px;
+                margin-bottom: 10px;
+                display: flex;
+                align-items: center;
+                justify-content: center;
+            }
+            .signature-image img {
+                max-width: 200px;
+                max-height: 60px;
+                object-fit: contain;
+            }
+            .signature-line {
+                width: 100%;
+                height: 2px;
+                background: #333;
+                margin-bottom: 8px;
+            }
+            .faculty-name {
+                font-size: 18px;
+                font-weight: bold;
+                color: #2c5f7f;
+                margin-bottom: 5px;
+            }
+            .faculty-designation {
+                font-size: 16px;
+                color: #666;
+                font-style: italic;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="certificate-container">
+            <div class="wave-top"></div>
+            <div class="wave-bottom"></div>
+            <div class="wave-accent-top"></div>
+            <div class="wave-accent-bottom"></div>
+            <div class="corner-decoration corner-top-right"></div>
+            <div class="corner-decoration corner-bottom-left"></div>
+            <div class="medal">
+                <div class="medal-circle"></div>
+                <div class="medal-ribbon"></div>
+            </div>
+            <div class="content">
+                <div class="certificate-title">
+                    <div class="title-main">CERTIFICATE</div>
+                    <div class="title-sub">OF PARTICIPATION</div>
+                </div>
+                <div class="presented-text">
+                    This certificate is proudly presented to
+                </div>
+                <div class="student-name-section">
+                    <div class="student-name">{{STUDENT_NAME}}</div>
+                </div>
+                <div class="message-section">
+                    <div class="custom-message">{{CUSTOM_MESSAGE}}</div>
+                </div>
+                <div class="signatures-section">
+                    <div class="signature-block">
+                        <div class="signature-image">
+                            <img src="" alt="Signature 1" id="sig1">
+                        </div>
+                        <div class="signature-line"></div>
+                        <div class="faculty-name">{{FACULTY_1_NAME}}</div>
+                        <div class="faculty-designation">{{FACULTY_1_DESIGNATION}}</div>
+                    </div>
+                    <div class="signature-block">
+                        <div class="signature-image">
+                            <img src="" alt="Signature 2" id="sig2">
+                        </div>
+                        <div class="signature-line"></div>
+                        <div class="faculty-name">{{FACULTY_2_NAME}}</div>
+                        <div class="faculty-designation">{{FACULTY_2_DESIGNATION}}</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </body>
+    </html>`;
+    }
+    
+    // Populate the template with actual data
+    return populateTemplate(htmlContent, student);
+  };
 
   // Real certificate templates (thumbnails + file path)
   const certificateTemplates = [
@@ -204,34 +627,74 @@ const CertificateGenerator = () => {
     setIsGenerating(true);
     
     try {
-      // Generate certificates for each student
-      const certificates = studentData.map((student, index) => ({
-        id: `CERT-${Date.now()}-${index + 1}`,
-        studentName: student.name || student.Name || student['Student Name'],
-        studentEmail: student.email || student.Email || student['Email'],
-        studentRollNo: student.rollNo || student.roll || student['Roll No'] || student['Roll Number'],
-        subject: subject,
-        templateId: selectedTemplate,
-        faculty1Name: faculty1Name,
-        faculty1Designation: faculty1Designation,
-        faculty2Name: faculty2Name,
-        faculty2Designation: faculty2Designation,
-        signature1: signature1,
-        signature2: signature2,
-        generatedAt: new Date().toISOString(),
-        certificateNumber: `CERT-${String(index + 1).padStart(3, '0')}`
-      }));
-
-      // Prepare project data
-      const projectName = `${subject} - Certificate Project`;
-      const templateUsed = `Template ${selectedTemplate + 1}`;
+      // Generate certificates for each student with PDFs
+      const certificatesWithPDF = [];
       
+      for (let index = 0; index < studentData.length; index++) {
+        const student = studentData[index];
+        
+        // Generate HTML for this certificate (now async to load template files)
+        const htmlContent = await generateCertificateHTML(student, selectedTemplate);
+        
+        // Generate PDF from HTML
+        const pdfBlob = await generatePDFFromHTML(htmlContent, student.name);
+        
+        certificatesWithPDF.push({
+          id: `CERT-${Date.now()}-${index + 1}`,
+          studentName: student.name,
+          studentEmail: student.email,
+          studentRollNo: student.rollNo,
+          subject: subject,
+          templateId: selectedTemplate,
+          faculty1Name: faculty1Name,
+          faculty1Designation: faculty1Designation,
+          faculty2Name: faculty2Name,
+          faculty2Designation: faculty2Designation,
+          signature1: signature1,
+          signature2: signature2,
+          generatedAt: new Date().toISOString(),
+          certificateNumber: `CERT-${String(index + 1).padStart(3, '0')}`,
+          pdfBlob: pdfBlob,
+          htmlContent: htmlContent
+        });
+      }
+
+      // Create ZIP file with all certificates
+      const JSZip = (await import('jszip')).default;
+      const zip = new JSZip();
+      
+      certificatesWithPDF.forEach((cert) => {
+        const fileName = `Certificate_${cert.studentName.replace(/\s+/g, '_')}.pdf`;
+        zip.file(fileName, cert.pdfBlob);
+      });
+      
+      const zipBlob = await zip.generateAsync({ type: 'blob' });
+
+      // Store the generated certificates in localStorage for Library page
+      // NOTE: Don't store pdfBlob or htmlContent - they're too large and will exceed quota
+      // Instead, store metadata only - PDFs will be regenerated on demand in Library
       const projectData = {
         id: `PROJECT-${Date.now()}`,
-        name: projectName,
+        name: `${subject} - Certificate Project`,
         subject: subject,
-        templateUsed: templateUsed,
-        certificates: certificates,
+        templateUsed: `Template ${selectedTemplate}`,
+        certificates: certificatesWithPDF.map(cert => ({
+          id: cert.id,
+          studentName: cert.studentName,
+          studentEmail: cert.studentEmail,
+          studentRollNo: cert.studentRollNo,
+          subject: cert.subject,
+          templateId: cert.templateId,
+          faculty1Name: cert.faculty1Name,
+          faculty1Designation: cert.faculty1Designation,
+          faculty2Name: cert.faculty2Name,
+          faculty2Designation: cert.faculty2Designation,
+          signature1: cert.signature1,
+          signature2: cert.signature2,
+          generatedAt: cert.generatedAt,
+          certificateNumber: cert.certificateNumber
+          // pdfBlob and htmlContent are NOT stored to save space
+        })),
         studentData: studentData,
         faculty1Name: faculty1Name,
         faculty1Designation: faculty1Designation,
@@ -240,69 +703,26 @@ const CertificateGenerator = () => {
         signature1: signature1,
         signature2: signature2,
         createdAt: new Date().toISOString(),
-        totalCertificates: certificates.length
+        totalCertificates: certificatesWithPDF.length,
+        zipBlob: null // Don't store blob directly - it will be regenerated on download
       };
 
-      // Get authentication token
-      const token = localStorage.getItem('token');
-      
-      if (!token) {
-        alert('Authentication required. Please login again.');
-        navigate('/login');
-        return;
-      }
-
-      // Save to MongoDB API (for Certificates.jsx)
-      try {
-        const apiResponse = await fetch('http://localhost:5000/api/certificates', {
-          method: 'POST',
-          headers: {
-            'Authorization': `Bearer ${token}`,
-            'Content-Type': 'application/json'
-          },
-          body: JSON.stringify({
-            name: projectName,
-            type: subject,
-            templateUsed: templateUsed,
-            certificates: certificates,
-            studentData: studentData,
-            data: {
-              faculty1Name: faculty1Name,
-              faculty1Designation: faculty1Designation,
-              faculty2Name: faculty2Name,
-              faculty2Designation: faculty2Designation,
-              signature1: signature1,
-              signature2: signature2
-            }
-          })
-        });
-
-        if (!apiResponse.ok) {
-          const errorData = await apiResponse.json();
-          console.error('API Error:', errorData);
-          // Continue with localStorage save even if API fails
-        }
-      } catch (apiError) {
-        console.error('Error saving to API:', apiError);
-        // Continue with localStorage save even if API fails
-      }
-
-      // Save to localStorage (for Library.jsx)
+      // Save to localStorage
       const existingProjects = JSON.parse(localStorage.getItem('certificateProjects') || '[]');
       existingProjects.push(projectData);
       localStorage.setItem('certificateProjects', JSON.stringify(existingProjects));
 
-      setGeneratedCertificates(certificates);
+      setGeneratedCertificates(certificatesWithPDF);
       
       // Show success message
-      alert(`Successfully generated ${certificates.length} certificates! They are now available in both Library and My Certificates.`);
+      alert(`Successfully generated ${certificatesWithPDF.length} certificates! Redirecting to Library...`);
       
       // Navigate to Library page
       navigate('/library');
       
     } catch (error) {
       console.error('Error generating certificates:', error);
-      alert('Error generating certificates. Please try again.');
+      alert('Error generating certificates. Please try again. ' + error.message);
     } finally {
       setIsGenerating(false);
     }

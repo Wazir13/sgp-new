@@ -1,11 +1,14 @@
 import React, { useEffect, useState, useRef } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { NavLink, Link, useNavigate } from 'react-router-dom';
 import './Navbar.css';
 
 const Navbar = () => {
   const [isLoggedIn, setIsLoggedIn] = useState(false);
   const [isScrolled, setIsScrolled] = useState(false);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [userName, setUserName] = useState('');
   const dropdownRef = useRef(null);
   const navigate = useNavigate();
 
@@ -13,6 +16,8 @@ const Navbar = () => {
     const checkLoginStatus = () => {
       const loggedInStatus = localStorage.getItem("isLoggedIn") === "true";
       setIsLoggedIn(loggedInStatus);
+      const storedName = localStorage.getItem('userName') || localStorage.getItem('userEmail') || '';
+      setUserName(storedName);
     };
 
     // Check on mount
@@ -22,6 +27,10 @@ const Navbar = () => {
     const handleStorageChange = (e) => {
       if (e.key === 'isLoggedIn') {
         checkLoginStatus();
+      }
+      if (e.key === 'userName' || e.key === 'userEmail') {
+        const storedName = localStorage.getItem('userName') || localStorage.getItem('userEmail') || '';
+        setUserName(storedName);
       }
     };
 
@@ -43,6 +52,7 @@ const Navbar = () => {
     const handleClickOutside = (event) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
         setIsDropdownOpen(false);
+        setIsMobileMenuOpen(false);
       }
     };
 
@@ -65,6 +75,7 @@ const Navbar = () => {
     localStorage.removeItem("userEmail");
     sessionStorage.removeItem("loggedInUser");
     setIsLoggedIn(false);
+    setUserName('');
     setIsDropdownOpen(false);
     // Dispatch custom event to notify other components
     window.dispatchEvent(new Event('loginStateChanged'));
@@ -73,6 +84,19 @@ const Navbar = () => {
 
   const toggleDropdown = () => {
     setIsDropdownOpen(!isDropdownOpen);
+  };
+
+  const toggleMobileMenu = () => {
+    setIsMobileMenuOpen(prev => !prev);
+  };
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault();
+    if (!searchQuery) return;
+    // basic example: navigate to library search with query
+    localStorage.setItem('librarySearch', searchQuery);
+    navigate(`/library?search=${encodeURIComponent(searchQuery)}`);
+    setIsMobileMenuOpen(false);
   };
 
   const handleDropdownItemClick = (path) => {
@@ -96,53 +120,82 @@ const Navbar = () => {
         <h2 className="logo">E-Certificate</h2>
       </Link>
       
-      <div className="nav-links">
-        <Link to="/" className="nav-link">
+      <button
+        className={`hamburger ${isMobileMenuOpen ? 'open' : ''}`}
+        aria-label={isMobileMenuOpen ? 'Close menu' : 'Open menu'}
+        aria-expanded={isMobileMenuOpen}
+        onClick={toggleMobileMenu}
+      >
+        <span />
+        <span />
+        <span />
+      </button>
+
+      <div className={`nav-links ${isMobileMenuOpen ? 'open' : ''}`} role="navigation" aria-label="Main Navigation">
+        <form className="nav-search" onSubmit={handleSearchSubmit} role="search">
+          <input
+            className="search-input"
+            type="search"
+            placeholder="Search certificates, projects..."
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            aria-label="Search certificates and projects"
+          />
+        </form>
+
+        <NavLink to="/" className={({isActive}) => `nav-link ${isActive? 'active' : ''}`}>
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="M6.25 17.5v-6.25h7.5v6.25h-7.5Zm0-7.917V3.333h7.5v6.25h-7.5Z"/>
           </svg>
           <span>Home</span>
-        </Link>
-        <Link 
-          to="/certificate" 
-          className="nav-link"
+        </NavLink>
+        <NavLink
+          to="/certificate"
+          className={({isActive}) => `nav-link ${isActive? 'active' : ''}`}
           onClick={(e) => handleNavLinkClick(e, '/certificate')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="m8.333 15.833-2.5-2.5 2.5-2.5.834.834-1.667 1.666 1.667 1.667-.834.833Zm3.334 0-.834-.833 1.667-1.667-1.667-1.666.834-.834 2.5 2.5-2.5 2.5Z"/>
           </svg>
           <span>Certificate</span>
-        </Link>
-        <Link 
-          to="/template" 
-          className="nav-link"
+        </NavLink>
+        <NavLink
+          to="/template"
+          className={({isActive}) => `nav-link ${isActive? 'active' : ''}`}
           onClick={(e) => handleNavLinkClick(e, '/template')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="M5 17.5v-15h10v15H5Zm1.667-1.667h6.666V4.167H6.667v11.666Z"/>
           </svg>
           <span>Template</span>
-        </Link>
-        <Link 
-          to="/library" 
-          className="nav-link"
+        </NavLink>
+        <NavLink
+          to="/library"
+          className={({isActive}) => `nav-link ${isActive? 'active' : ''}`}
           onClick={(e) => handleNavLinkClick(e, '/library')}
         >
           <svg xmlns="http://www.w3.org/2000/svg" height="20" width="20" fill="currentColor">
             <path d="M5 15V5h10v10H5Zm1.667-1.667h6.666V6.667H6.667v6.666Z"/>
           </svg>
           <span>Library</span>
-        </Link>
+        </NavLink>
       </div>
 
       <div className="nav-auth">
         {isLoggedIn ? (
           <div className="profile-wrapper" ref={dropdownRef}>
-            <div className="profile-icon" onClick={toggleDropdown} title="Profile">
-              <svg xmlns="http://www.w3.org/2000/svg" height="24" width="24" fill="currentColor">
-                <path d="M12 12q-1.65 0-2.825-1.175Q8 9.65 8 8q0-1.65 1.175-2.825Q10.35 4 12 4q1.65 0 2.825 1.175Q16 6.35 16 8q0 1.65-1.175 2.825Q13.65 12 12 12Zm-8 8v-2.8q0-.85.438-1.563.437-.712 1.162-1.087 1.55-.775 3.15-1.163Q10.35 13 12 13t3.25.387q1.6.388 3.15 1.163.725.375 1.162 1.087Q20 16.35 20 17.2V20H4Z"/>
-              </svg>
-              <span>{localStorage.getItem("userName") || "Profile"}</span>
+            <div
+              className="profile-icon"
+              onClick={() => { toggleDropdown(); setIsMobileMenuOpen(false); }}
+              title={userName || 'Profile'}
+              role="button"
+              aria-haspopup="menu"
+              aria-expanded={isDropdownOpen}
+            >
+              <div className="avatar" aria-hidden>
+                {userName ? userName.trim().split(' ')[0].charAt(0).toUpperCase() : 'P'}
+              </div>
+              <span className="profile-name">{userName ? userName.split(' ')[0] : 'Profile'}</span>
               <svg 
                 xmlns="http://www.w3.org/2000/svg" 
                 height="16" 
